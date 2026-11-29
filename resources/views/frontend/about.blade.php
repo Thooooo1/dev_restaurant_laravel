@@ -20,7 +20,7 @@
                                 Gian bếp CIVILIZE do Bếp trưởng Nguyễn Văn Hải trực tiếp phụ trách với hơn 12 năm kinh nghiệm gắn bó cùng ẩm thực truyền thống. Mỗi sớm, bếp tự tay chọn rau củ tươi non từ các nhà vườn ven sông Đáy vùng Phúc Thọ, thịt bò ta mổ mới trong ngày và hải sản tươi sống bơi tại bể. Quán kiên quyết không dùng đồ đông lạnh lưu cữu hay phụ gia công nghiệp, để từng đĩa thức ăn bưng ra bàn luôn giữ trọn vị ngọt tươi tự nhiên.
                             </p>
                             <p>
-                                Thực khách quen ghé quán thường nhớ nhất nồi <strong class="text-stone-900 font-bold">Lẩu bắp bò nhúng dấm</strong> chua thanh dịu ngọt cốt dấm gạo ngâm ớt tỏi, đĩa <strong class="text-stone-900 font-bold">Nầm nướng ngũ vị</strong> giòn sần sật xì xèo trên chảo gang, hay tảng <strong class="text-stone-900 font-bold">Bò nướng tảng</strong> đậm đà quyện sốt tiêu rừng đặc trưng.
+                                Thực khách quen ghé quán thường nhớ nhất nồi Lẩu bắp bò nhúng dấm chua thanh dịu ngọt cốt dấm gạo ngâm ớt tỏi, đĩa Nầm nướng ngũ vị giòn sần sật xì xèo trên chảo gang, hay tảng Bò nướng tảng đậm đà quyện sốt tiêu rừng đặc trưng.
                             </p>
                         </div>
 
