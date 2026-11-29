@@ -21,7 +21,7 @@
                        id="menuSearchInput" 
                        value="{{ request('search') }}" 
                        autocomplete="off"
-                       placeholder="Tìm món: Lẩu, nướng, bắp bò, nầm, đồ uống..." 
+                       placeholder="Tìm món ăn, đồ uống..." 
                        class="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-white border border-stone-200 rounded-none sm:rounded-sm focus:outline-none focus:border-[#F47716] focus:ring-1 focus:ring-orange-200 shadow-2xs transition-all">
                 
                 <button type="button" 
