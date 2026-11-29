@@ -39,10 +39,8 @@
         });
     </script>
 
-    <!-- Preload Local Fonts (Ngăn chữ bị co nhỏ rồi mới nhảy kích thước khi tải trang) -->
-    <link rel="preload" href="{{ asset('fonts/inter-vietnamese.woff2') }}" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="{{ asset('fonts/inter-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="{{ asset('fonts/fonts.css') }}">
+    <!-- Inline Font Face + Preload (Bỏ qua cache CSS cũ và chặn hoàn toàn hiện tượng giật cỡ chữ) -->
+    <x-font-head />
 
     <!-- Local Vite Bundled Assets (Tailwind CSS, Font Awesome 6 Icons, Offline-ready) -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])

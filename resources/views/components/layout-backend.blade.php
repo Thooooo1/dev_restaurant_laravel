@@ -25,12 +25,8 @@
         }
     </script>
 
-    <!-- Preload Local Fonts (Ngăn chữ nhảy kích thước khi chuyển trang quản trị) -->
-    <link rel="preload" href="{{ asset('fonts/plusjakartasans-vietnamese.woff2') }}" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="{{ asset('fonts/plusjakartasans-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="{{ asset('fonts/inter-vietnamese.woff2') }}" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="{{ asset('fonts/inter-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="{{ asset('fonts/fonts.css') }}">
+    <!-- Inline Font Face + Preload (Bỏ qua cache CSS cũ và chặn giật cỡ chữ trang quản trị) -->
+    <x-font-head :include-jakarta="true" />
 
     <!-- AdminLTE & DataTables styles (nạp trước Vite để tránh ghi đè tiện ích Tailwind) -->
     <link rel="stylesheet" href="{{ asset('dist/css/adminlte.min.css') }}">

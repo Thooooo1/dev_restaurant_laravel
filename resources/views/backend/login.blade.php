@@ -6,8 +6,8 @@
     <title>Đăng nhập Quản trị - CIVILIZE</title>
     <link rel="shortcut icon" type="image/x-icon" href="{{ asset('images/logo/logo.png') }}">
     
-    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
-    <link rel="stylesheet" href="{{ asset('fonts/fonts.css') }}">
+    <!-- Inline Font Face + Preload -->
+    <x-font-head :include-jakarta="true" />
 
     <!-- Font Awesome 6 Icons -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
