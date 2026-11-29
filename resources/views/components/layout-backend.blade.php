@@ -25,15 +25,19 @@
         }
     </script>
 
-    <!-- Google Fonts: Plus Jakarta Sans & Inter (Chuẩn nét, sắc sảo cho tiếng Việt) -->
+    <!-- Preload Local Fonts (Ngăn chữ nhảy kích thước khi chuyển trang quản trị) -->
+    <link rel="preload" href="{{ asset('fonts/plusjakartasans-vietnamese.woff2') }}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{{ asset('fonts/plusjakartasans-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{{ asset('fonts/inter-vietnamese.woff2') }}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{{ asset('fonts/inter-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ asset('fonts/fonts.css') }}">
+
+    <!-- AdminLTE & DataTables styles (nạp trước Vite để tránh ghi đè tiện ích Tailwind) -->
+    <link rel="stylesheet" href="{{ asset('dist/css/adminlte.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('/DataTables/datatables.css') }}" />
 
     <!-- Local Vite Bundled Assets (Tailwind CSS, Font Awesome 6 Icons, Offline-ready) -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-
-    <!-- AdminLTE & DataTables styles -->
-    <link rel="stylesheet" href="{{ asset('dist/css/adminlte.min.css') }}">
-    <link rel="stylesheet" href="{{ asset('/DataTables/datatables.css') }}" />
     <script src="{{ asset('plugins/jquery/jquery.min.js') }}"></script>
     <script src="{{ asset('plugins/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
     <link rel="stylesheet" href="{{ asset('plugins/toastr/toastr.min.css') }}">

@@ -202,6 +202,15 @@
                                             </span>
                                         </div>
                                     @endif
+
+                                    <!-- Quick Action Overlay: Đồng bộ với Trang chủ -->
+                                    <div class="absolute inset-0 bg-stone-950/35 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center pointer-events-none group-hover:pointer-events-auto p-3 z-10">
+                                        <a href="{{ route('site.product.detail', ['slug' => $product->slug]) }}" 
+                                           class="px-3.5 py-1.5 rounded-none sm:rounded-sm bg-white/95 text-stone-900 hover:bg-[#C25E00] hover:text-white font-bold text-xs uppercase tracking-wider shadow-md transition-all duration-200 inline-flex items-center gap-1.5">
+                                            <i class="fa-regular fa-eye text-xs"></i>
+                                            <span>Xem chi tiết</span>
+                                        </a>
+                                    </div>
                                 </div>
 
                                 <!-- Thông tin món & Giá -->
