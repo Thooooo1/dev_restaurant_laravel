@@ -2,7 +2,7 @@
     <div class="bg-[#FAF8F5] min-h-screen pb-16">
         <!-- Page Breadcrumb & Header -->
         <x-page-hero 
-            :title="$product->name" 
+            title="Chi tiết món ăn" 
             :subtitle="$product->category ? ('Thuộc thực đơn ' . $product->category->name . ' tại CIVILIZE Restaurant') : 'Món ăn đặc sắc chế biến tươi mới mỗi ngày.'" 
             :breadcrumbs="[
                 ['name' => 'Thực đơn', 'url' => route('site.product.gridview')],
