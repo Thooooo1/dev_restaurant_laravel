@@ -187,15 +187,66 @@
                 </div>
 
                 <!-- Tab 1: Detailed Description -->
-                <div x-show="activeTab === 'description'" x-transition class="space-y-4">
-                    <h3 class="font-serif text-xl font-bold text-stone-900">Chi Tiết Về Món Ăn</h3>
-                    @if (!empty($product->content) && trim(strip_tags($product->content)) !== '')
-                        <div class="prose max-w-none text-stone-700 leading-relaxed text-sm sm:text-base">
-                            {!! $product->content !!}
+                @php
+                    $formattedContent = $formattedContent ?? app(\App\Services\ProductContentFormatter::class)->format($product->content ?? '', $product->name ?? '');
+                @endphp
+                <div x-show="activeTab === 'description'" x-transition class="max-w-3xl">
+                    <h3 class="font-serif text-xl sm:text-2xl font-bold text-stone-900 tracking-tight mb-3">{{ $product->name }}</h3>
+
+                    @if (!$formattedContent['empty'] && $formattedContent['structured'])
+                        @if (!empty($formattedContent['intro']))
+                            <div class="space-y-3 text-stone-600 text-sm sm:text-[15px] leading-relaxed">
+                                @foreach (explode("\n\n", $formattedContent['intro']) as $introParagraph)
+                                    <p>{{ $introParagraph }}</p>
+                                @endforeach
+                            </div>
+                        @endif
+
+                        @if (!empty($formattedContent['serving']) || !empty($formattedContent['prep_time']))
+                            <div class="grid grid-cols-1 {{ (!empty($formattedContent['serving']) && !empty($formattedContent['prep_time'])) ? 'sm:grid-cols-2' : '' }} gap-4 my-7">
+                                @if (!empty($formattedContent['serving']))
+                                    <div class="bg-[#FAF8F5] border border-stone-200/80 rounded-none sm:rounded-sm px-5 py-4">
+                                        <span class="block text-xs font-medium text-stone-500 mb-1">Khẩu phần</span>
+                                        <span class="block text-base font-bold text-stone-900">{{ $formattedContent['serving'] }}</span>
+                                    </div>
+                                @endif
+                                @if (!empty($formattedContent['prep_time']))
+                                    <div class="bg-[#FAF8F5] border border-stone-200/80 rounded-none sm:rounded-sm px-5 py-4">
+                                        <span class="block text-xs font-medium text-stone-500 mb-1">Thời gian chế biến</span>
+                                        <span class="block text-base font-bold text-stone-900">{{ $formattedContent['prep_time'] }}</span>
+                                    </div>
+                                @endif
+                            </div>
+                        @endif
+
+                        @if (!empty($formattedContent['ingredients']))
+                            <div class="mt-7">
+                                <h4 class="font-serif text-base sm:text-lg font-bold text-stone-900 mb-3">Thành phần nguyên liệu</h4>
+                                <ul class="space-y-2 list-disc pl-5 text-sm sm:text-[15px] text-stone-700 leading-relaxed">
+                                    @foreach ($formattedContent['ingredients'] as $ingredient)
+                                        <li>{{ $ingredient }}</li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+
+                        @if (!empty($formattedContent['flavor']))
+                            <div class="mt-7 pt-6 border-t border-stone-200/80">
+                                <h4 class="font-serif text-base sm:text-lg font-bold text-stone-900 mb-2.5">Hương vị đặc trưng</h4>
+                                <div class="space-y-3 text-sm sm:text-[15px] text-stone-600 leading-relaxed">
+                                    @foreach (explode("\n\n", $formattedContent['flavor']) as $flavorParagraph)
+                                        <p>{{ $flavorParagraph }}</p>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endif
+                    @elseif (!$formattedContent['empty'])
+                        <div class="text-stone-700 text-sm sm:text-[15px] leading-relaxed space-y-4 [&_h3]:font-serif [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-stone-900 [&_h3]:mt-6 [&_h3]:mb-2 [&_h4]:font-semibold [&_h4]:text-stone-900 [&_h4]:mt-5 [&_h4]:mb-1.5 [&_p]:leading-relaxed [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1.5">
+                            {!! $formattedContent['fallback_html'] !!}
                         </div>
                     @else
-                        <p class="text-stone-600 text-sm leading-relaxed">
-                            Món <strong class="text-stone-900">{{ $product->name }}</strong> tại CIVILIZE Restaurant được chuẩn bị từ nguồn nguyên liệu tuyển chọn tươi sạch mỗi ngày, nêm nếm theo công thức độc quyền của bếp trưởng giúp giữ trọn vẹn vị ngọt thanh tự nhiên và hương vị đậm đà truyền thống.
+                        <p class="text-stone-600 text-sm sm:text-[15px] leading-relaxed">
+                            Món {{ $product->name }} tại CIVILIZE Restaurant được chuẩn bị từ nguồn nguyên liệu tuyển chọn tươi sạch mỗi ngày, nêm nếm theo công thức độc quyền của bếp trưởng giúp giữ trọn vẹn vị ngọt thanh tự nhiên và hương vị đậm đà truyền thống.
                         </p>
                     @endif
                 </div>

@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Brand;
 use App\Models\Post;
 use App\Models\Review;
+use App\Services\ProductContentFormatter;
 
 class ProductController extends Controller
 {
@@ -45,7 +46,9 @@ class ProductController extends Controller
             $blogQuery->where('new', 1);
         }
         $blogs = $blogQuery->orderBy('created_at', 'desc')->limit(3)->get();
-        return view("frontend.product-detail", compact('product', 'relatedProducts', 'relatedBrandProducts', 'blogs', 'reviews'));
+        $formattedContent = app(ProductContentFormatter::class)->format($product->content, $product->name);
+
+        return view("frontend.product-detail", compact('product', 'relatedProducts', 'relatedBrandProducts', 'blogs', 'reviews', 'formattedContent'));
     }
 
     public function quickSearch(Request $request)
