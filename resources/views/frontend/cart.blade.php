@@ -2,9 +2,11 @@
     @php
         $cartKey = Auth::check() ? ('cart_' . Auth::id()) : ('cart_guest_' . session()->getId());
         $cart = $cart ?? session()->get($cartKey, []);
-        $cartTotal = !empty($cart) ? array_sum(array_map(fn($item) => $item['price'] * $item['qty'], $cart)) : 0;
         $isStaff = Auth::check() && (Auth::user()->isAdmin() || Auth::user()->isEmployee());
         $isTableActive = session('is_table_order') && !$isStaff;
+        $pricingSummary = \App\Services\PricingService::calculateCartSummary($cart, (bool) $isTableActive);
+        $shippingSettings = \App\Services\PricingService::getShippingSettings();
+        $cartTotal = $pricingSummary['subtotal'];
     @endphp
 
     <div class="bg-[#FAF8F5] min-h-screen pb-16">
@@ -136,174 +138,178 @@
 
 
             @else
-                <form action="{{ route('site.updatecart') }}" method="POST">
-                    @csrf
-                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-                        
-                        <!-- Left Column: Cart items table -->
-                        <div class="lg:col-span-8 bg-white rounded-none sm:rounded-sm border border-stone-200/90 p-5 sm:p-8 shadow-xs">
-                            <div class="flex items-center justify-between pb-4 border-b border-stone-100 mb-6">
-                                <h2 class="font-serif text-xl sm:text-2xl font-bold text-stone-900">Danh Sách Món Ăn ({{ count($cart) }})</h2>
-                                <a href="{{ route('site.product.gridview') }}" 
-                                   class="text-xs font-semibold text-[#C25E00] hover:text-[#A34E00] transition-colors flex items-center">
-                                    <span>+ Chọn thêm món</span>
-                                </a>
-                            </div>
-
-                            <div class="divide-y divide-stone-100">
-                                @foreach ($cart as $id => $item)
-                                    <div class="py-4 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                                         data-cart-row="true"
-                                         data-id="{{ $id }}"
-                                         data-price="{{ $item['price'] }}">
-                                        
-                                        <!-- Dish info -->
-                                        <div class="flex items-center gap-4 flex-1 min-w-0">
-                                            <a href="{{ route('site.product.detail', $item['slug']) }}" class="shrink-0 w-20 h-20 rounded-none sm:rounded-sm overflow-hidden bg-stone-100 border border-stone-200/80">
-                                                @php
-                                                    $cartItemImg = !empty($item['image']) && file_exists(public_path('images/product/' . $item['image']))
-                                                        ? asset('images/product/' . $item['image'])
-                                                        : asset('images/default-product.png');
-                                                @endphp
-                                                <img src="{{ $cartItemImg }}" 
-                                                     alt="{{ $item['name'] }}" 
-                                                     class="w-full h-full object-cover">
-                                            </a>
-                                            <div class="min-w-0 flex-1">
-                                                <h3 class="font-bold text-stone-900 text-sm sm:text-base truncate hover:text-[#C25E00] transition-colors">
-                                                    <a href="{{ route('site.product.detail', $item['slug']) }}">{{ $item['name'] }}</a>
-                                                </h3>
-                                                <p class="text-xs text-stone-500 mt-0.5">
-                                                    Đơn giá: <span class="font-semibold text-stone-700">{{ number_format($item['price'], 0, ',', '.') }}₫</span>
-                                                </p>
-                                            </div>
-                                        </div>
-
-                                        <!-- Quantity stepper & line total -->
-                                        <div class="flex items-center justify-between sm:justify-end gap-5 shrink-0">
-                                            <!-- Stepper -->
-                                            <div class="inline-flex items-center border border-stone-300 rounded-none sm:rounded-sm overflow-hidden bg-white shadow-2xs">
-                                                <button type="button" 
-                                                        class="w-8 h-8 flex items-center justify-center text-stone-600 hover:bg-stone-100 transition-colors text-xs font-bold btn-qty-minus cursor-pointer" 
-                                                        data-id="{{ $id }}">
-                                                    −
-                                                </button>
-                                                <input type="number" 
-                                                       name="qty[{{ $id }}]" 
-                                                       value="{{ $item['qty'] }}" 
-                                                       min="1" 
-                                                       class="w-12 h-8 text-center border-0 text-stone-900 font-bold text-xs focus:outline-none qty-input" 
-                                                       data-id="{{ $id }}">
-                                                <button type="button" 
-                                                        class="w-8 h-8 flex items-center justify-center text-stone-600 hover:bg-stone-100 transition-colors text-xs font-bold btn-qty-plus cursor-pointer" 
-                                                        data-id="{{ $id }}">
-                                                    +
-                                                </button>
-                                            </div>
-
-                                            <!-- Line amount -->
-                                            <div class="text-right min-w-[90px]">
-                                                <span class="font-bold text-stone-900 text-sm sm:text-base item-amount">
-                                                    {{ number_format($item['price'] * $item['qty'], 0, ',', '.') }}₫
-                                                </span>
-                                            </div>
-
-                                            <!-- Remove button (POST with CSRF Protection) -->
-                                            <form action="{{ route('site.delcart', $id) }}" method="POST" class="inline">
-                                                @csrf
-                                                <button type="submit" 
-                                                        class="w-7 h-7 rounded flex items-center justify-center text-stone-400 hover:text-rose-600 hover:bg-rose-50 text-sm font-bold transition-colors cursor-pointer" 
-                                                        title="Xóa món">
-                                                    ×
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </div>
-                                @endforeach
-                            </div>
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                    
+                    <!-- Left Column: Cart items table -->
+                    <div class="lg:col-span-8 bg-white rounded-none sm:rounded-sm border border-stone-200/90 p-5 sm:p-8 shadow-xs">
+                        <div class="flex items-center justify-between pb-4 border-b border-stone-100 mb-6">
+                            <h2 class="font-serif text-xl sm:text-2xl font-bold text-stone-900">
+                                Danh Sách Món Ăn (<span id="cart-heading-count">{{ count($cart) }}</span>)
+                            </h2>
+                            <a href="{{ route('site.product.gridview') }}" 
+                               class="text-xs font-semibold text-[#C25E00] hover:text-[#A34E00] transition-colors flex items-center">
+                                <span>+ Chọn thêm món</span>
+                            </a>
                         </div>
 
-                        <!-- Right Column: Order Summary & Action -->
-                        <div class="lg:col-span-4 sticky top-28 space-y-5">
-                            <div class="bg-white rounded-none sm:rounded-sm border border-stone-200/90 p-6 shadow-xs space-y-5">
-                                <h3 class="font-serif text-lg font-bold text-stone-900 pb-3 border-b border-stone-100">
-                                    Tóm Tắt Đơn Hàng
-                                </h3>
-
-                                <div class="space-y-3 text-xs sm:text-sm">
-                                    <div class="flex items-center justify-between text-stone-600">
-                                        <span>Tạm tính món:</span>
-                                        <span id="cart-total-amount" class="font-bold text-stone-900">
-                                            {{ number_format($cartTotal, 0, ',', '.') }}₫
-                                        </span>
-                                    </div>
-                                    @if(!session('is_table_order'))
-                                        <div class="flex items-center justify-between text-stone-600">
-                                            <span>Phí vận chuyển:</span>
-                                            <span class="text-stone-500">Tính khi thanh toán</span>
+                        <div class="divide-y divide-stone-100" id="cart-items-list">
+                            @foreach ($cart as $id => $item)
+                                <div class="py-4 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                                     data-cart-row="true"
+                                     data-id="{{ $id }}"
+                                     data-price="{{ $item['price'] }}">
+                                    
+                                    <!-- Dish info -->
+                                    <div class="flex items-center gap-4 flex-1 min-w-0">
+                                        <a href="{{ route('site.product.detail', $item['slug']) }}" class="shrink-0 w-20 h-20 rounded-none sm:rounded-sm overflow-hidden bg-stone-100 border border-stone-200/80">
+                                            @php
+                                                $cartItemImg = !empty($item['image']) && file_exists(public_path('images/product/' . $item['image']))
+                                                    ? asset('images/product/' . $item['image'])
+                                                    : asset('images/default-product.png');
+                                            @endphp
+                                            <img src="{{ $cartItemImg }}" 
+                                                 alt="{{ $item['name'] }}" 
+                                                 class="w-full h-full object-cover">
+                                        </a>
+                                        <div class="min-w-0 flex-1">
+                                            <h3 class="font-bold text-stone-900 text-sm sm:text-base truncate hover:text-[#C25E00] transition-colors">
+                                                <a href="{{ route('site.product.detail', $item['slug']) }}">{{ $item['name'] }}</a>
+                                            </h3>
+                                            <p class="text-xs text-stone-500 mt-0.5">
+                                                Đơn giá: <span class="font-semibold text-stone-700">{{ number_format($item['price'], 0, ',', '.') }}₫</span>
+                                            </p>
                                         </div>
-                                    @endif
-                                </div>
+                                    </div>
 
-                                @if (!session('is_table_order'))
-                                    <!-- Discount coupon input -->
-                                    <div class="pt-3 border-t border-stone-100">
-                                        <label for="discount" class="block text-xs font-semibold text-stone-700 mb-1.5">Mã ưu đãi / Giảm giá:</label>
-                                        <div class="flex items-center gap-1.5">
-                                            <input type="text" 
-                                                   id="discount" 
-                                                   name="discount" 
-                                                   placeholder="Nhập mã ưu đãi..."
-                                                   class="flex-1 px-3 py-2 text-xs border border-stone-300 rounded-none sm:rounded-sm focus:outline-none focus:border-[#C25E00]">
+                                    <!-- Quantity stepper & line total -->
+                                    <div class="flex items-center justify-between sm:justify-end gap-5 shrink-0">
+                                        <!-- Stepper -->
+                                        <div class="inline-flex items-center border border-stone-300 rounded-none sm:rounded-sm overflow-hidden bg-white shadow-2xs">
                                             <button type="button" 
-                                                    id="apply_discount"
-                                                    class="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 font-semibold text-xs rounded-none sm:rounded-sm transition-colors cursor-pointer shrink-0">
-                                                Áp dụng
+                                                    class="w-8 h-8 flex items-center justify-center text-stone-600 hover:bg-stone-100 transition-colors text-xs font-bold btn-qty-minus cursor-pointer" 
+                                                    data-id="{{ $id }}"
+                                                    aria-label="Giảm số lượng">
+                                                −
+                                            </button>
+                                            <input type="number" 
+                                                   name="qty[{{ $id }}]" 
+                                                   value="{{ $item['qty'] }}" 
+                                                   min="1" 
+                                                   class="w-12 h-8 text-center border-0 text-stone-900 font-bold text-xs focus:outline-none qty-input" 
+                                                   data-id="{{ $id }}">
+                                            <button type="button" 
+                                                    class="w-8 h-8 flex items-center justify-center text-stone-600 hover:bg-stone-100 transition-colors text-xs font-bold btn-qty-plus cursor-pointer" 
+                                                    data-id="{{ $id }}"
+                                                    aria-label="Tăng số lượng">
+                                                +
                                             </button>
                                         </div>
-                                        <p id="discount_message" class="text-xs text-emerald-600 mt-1.5 hidden"></p>
-                                    </div>
-                                @endif
 
-                                <!-- Grand total -->
-                                <div class="pt-4 border-t border-stone-100 flex items-baseline justify-between">
-                                    <span class="font-bold text-sm text-stone-800">Tổng thanh toán:</span>
-                                    <span class="font-serif text-2xl font-bold text-[#C25E00]">
-                                        {{ number_format($cartTotal, 0, ',', '.') }}₫
+                                        <!-- Line amount -->
+                                        <div class="text-right min-w-[90px]">
+                                            <span class="font-bold text-stone-900 text-sm sm:text-base item-amount">
+                                                {{ number_format($item['price'] * $item['qty'], 0, ',', '.') }}₫
+                                            </span>
+                                        </div>
+
+                                        <!-- Remove button (Standalone POST form, never nested) -->
+                                        <form action="{{ route('site.delcart', $id) }}" method="POST" class="inline">
+                                            @csrf
+                                            <button type="submit" 
+                                                    class="w-7 h-7 rounded flex items-center justify-center text-stone-400 hover:text-rose-600 hover:bg-rose-50 text-sm font-bold transition-colors cursor-pointer" 
+                                                    title="Xóa món">
+                                                ×
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Order Summary & Action -->
+                    <div class="lg:col-span-4 sticky top-28 space-y-5">
+                        <div class="bg-white rounded-none sm:rounded-sm border border-stone-200/90 p-6 shadow-xs space-y-5">
+                            <h3 class="font-serif text-lg font-bold text-stone-900 pb-3 border-b border-stone-100">
+                                Tóm Tắt Đơn Hàng
+                            </h3>
+
+                            <div class="space-y-3 text-xs sm:text-sm">
+                                <div class="flex items-center justify-between text-stone-600">
+                                    <span>Tạm tính món:</span>
+                                    <span id="cart-total-amount" class="font-bold text-stone-900">
+                                        {{ $pricingSummary['subtotal_formatted'] }}
                                     </span>
                                 </div>
+                                @if ($isTableActive)
+                                    <div class="flex items-center justify-between text-emerald-700">
+                                        <span>Ưu đãi tại bàn (-10%):</span>
+                                        <span id="cart-table-discount" class="font-bold">
+                                            -{{ $pricingSummary['discount_formatted'] }}
+                                        </span>
+                                    </div>
+                                @else
+                                    <div class="flex items-center justify-between text-stone-600">
+                                        <span>Phí giao hàng:</span>
+                                        <span id="cart-shipping-fee" class="{{ $pricingSummary['shipping_fee'] === 0 ? 'text-emerald-700 font-semibold' : 'font-bold text-stone-900' }}">
+                                            {{ $pricingSummary['shipping_fee'] === 0 ? 'Miễn phí (0₫)' : $pricingSummary['shipping_fee_formatted'] }}
+                                        </span>
+                                    </div>
+                                    <p id="cart-shipping-hint" class="text-[11px] text-stone-500">
+                                        @if ($pricingSummary['shipping_fee'] === 0)
+                                            Đã đạt mức miễn phí giao hàng (đơn từ {{ number_format($shippingSettings['free_threshold'], 0, ',', '.') }}₫).
+                                        @else
+                                            Miễn phí giao hàng cho đơn từ {{ number_format($shippingSettings['free_threshold'], 0, ',', '.') }}₫ (thêm {{ number_format(max(0, $shippingSettings['free_threshold'] - $pricingSummary['subtotal']), 0, ',', '.') }}₫).
+                                        @endif
+                                    </p>
+                                @endif
+                            </div>
 
-                                <!-- Primary Button -->
-                                @if ($isTableActive && session('table_name'))
+                            <!-- Grand total -->
+                            <div class="pt-4 border-t border-stone-100 flex items-baseline justify-between">
+                                <span class="font-bold text-sm text-stone-800">Tổng thanh toán:</span>
+                                <span id="cart-grand-total" class="font-serif text-2xl font-bold text-[#C25E00]">
+                                    {{ $pricingSummary['total_formatted'] }}
+                                </span>
+                            </div>
+
+                            <!-- Primary Button -->
+                            @if ($isTableActive && session('table_name'))
+                                <form action="{{ route('site.updatecart') }}" method="POST" id="send-kitchen-form">
+                                    @csrf
+                                    <div id="send-kitchen-qty-inputs"></div>
                                     <button type="submit" 
                                             onclick="return confirm('Gửi thực đơn cho nhân viên nhà bếp để xác nhận?')" 
                                             class="w-full py-4 rounded-none sm:rounded-sm bg-stone-900 hover:bg-[#C25E00] text-white font-bold text-xs uppercase tracking-[0.2em] shadow-xs hover:shadow-md transition-all flex items-center justify-center cursor-pointer">
                                         <span>Gửi Thực Đơn Cho Bếp</span>
                                     </button>
-                                @elseif (!Auth::check() && !session('table_id'))
-                                    <a href="{{ route('site.login', ['redirect' => route('site.checkoutForm')]) }}" 
-                                       class="w-full py-3.5 rounded-none sm:rounded-sm bg-[#C25E00] hover:bg-[#A34E00] text-white font-bold text-sm tracking-wide shadow-xs hover:shadow-md transition-all flex items-center justify-center text-center cursor-pointer">
-                                        <span>Đăng Nhập Để Đặt Hàng</span>
-                                    </a>
-                                    <p class="text-[11px] text-stone-500 text-center mt-2 font-medium">
-                                        Quý khách vui lòng đăng nhập để tiến hành đặt giao hàng tận nơi.
-                                    </p>
-                                @else
-                                    <a href="{{ route('site.checkoutForm') }}" 
-                                       class="w-full py-3.5 rounded-none sm:rounded-sm bg-[#C25E00] hover:bg-[#A34E00] text-white font-bold text-sm tracking-wide shadow-xs hover:shadow-md transition-all flex items-center justify-center text-center cursor-pointer">
-                                        <span>Tiến Hành Đặt Hàng</span>
-                                    </a>
-                                @endif
+                                </form>
+                            @elseif (!Auth::check() && !session('table_id'))
+                                <a href="{{ route('site.login', ['redirect' => route('site.checkoutForm')]) }}" 
+                                   data-cart-checkout-link="true"
+                                   class="w-full py-3.5 rounded-none sm:rounded-sm bg-[#C25E00] hover:bg-[#A34E00] text-white font-bold text-sm tracking-wide shadow-xs hover:shadow-md transition-all flex items-center justify-center text-center cursor-pointer">
+                                    <span>Đăng Nhập Để Đặt Hàng</span>
+                                </a>
+                                <p class="text-[11px] text-stone-500 text-center mt-2 font-medium">
+                                    Quý khách vui lòng đăng nhập để tiến hành đặt giao hàng tận nơi.
+                                </p>
+                            @else
+                                <a href="{{ route('site.checkoutForm') }}" 
+                                   id="proceed-checkout-btn"
+                                   data-cart-checkout-link="true"
+                                   class="w-full py-3.5 rounded-none sm:rounded-sm bg-[#C25E00] hover:bg-[#A34E00] text-white font-bold text-sm tracking-wide shadow-xs hover:shadow-md transition-all flex items-center justify-center text-center cursor-pointer">
+                                    <span>Tiến Hành Đặt Hàng</span>
+                                </a>
+                            @endif
 
-                                <div class="pt-2 text-center">
-                                    <p class="text-xs text-stone-500 font-medium">
-                                        Món ăn luôn chế biến nóng sốt • Phục vụ tận tâm
-                                    </p>
-                                </div>
+                            <div class="pt-2 text-center">
+                                <p class="text-xs text-stone-500 font-medium">
+                                    Món ăn luôn chế biến nóng sốt • Phục vụ tận tâm
+                                </p>
                             </div>
                         </div>
                     </div>
-                </form>
+                </div>
             @endif
 
             <!-- Live Table Order Status Section -->
@@ -389,56 +395,208 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            var updateQtyUrl = @json(route('site.cart.updateQtyAjax'));
+            var csrfToken = @json(csrf_token());
+            var isTableOrder = @json((bool) $isTableActive);
+            var shippingBaseFee = @json((int) $shippingSettings['base_fee']);
+            var shippingFreeThreshold = @json((int) $shippingSettings['free_threshold']);
+            var syncTimers = {};
+            var pendingSyncs = {};
+
             document.addEventListener('click', function (event) {
                 var minusButton = event.target.closest('.btn-qty-minus');
                 var plusButton = event.target.closest('.btn-qty-plus');
-
                 if (!minusButton && !plusButton) return;
 
                 var button = minusButton || plusButton;
-                var wrapper = button.parentElement;
-                var input = wrapper.querySelector('.qty-input');
+                var input = button.parentElement.querySelector('.qty-input');
                 if (!input) return;
 
                 var current = parseInt(input.value, 10);
                 if (isNaN(current) || current < 1) current = 1;
-
-                if (plusButton) current += 1;
-                else if (minusButton) current = Math.max(current - 1, 1);
-
+                current = plusButton ? current + 1 : Math.max(current - 1, 1);
                 input.value = current;
 
-                var row = button.closest('[data-cart-row="true"]');
-                if (row) {
-                    var price = parseInt(row.getAttribute('data-price'), 10) || 0;
-                    var amountElement = row.querySelector('.item-amount');
-                    if (amountElement) {
-                        amountElement.textContent = formatCurrency(price * current) + '₫';
-                    }
-                }
-                updateCartTotal();
+                applyRowUpdate(button.closest('[data-cart-row="true"]'), current);
             });
 
-            function formatCurrency(value) {
-                if (typeof Intl !== 'undefined' && Intl.NumberFormat) {
-                    return new Intl.NumberFormat('vi-VN').format(value);
-                }
-                return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            document.addEventListener('change', function (event) {
+                var input = event.target.closest('.qty-input');
+                if (!input) return;
+
+                var qty = parseInt(input.value, 10);
+                if (isNaN(qty) || qty < 1) qty = 1;
+                input.value = qty;
+
+                applyRowUpdate(input.closest('[data-cart-row="true"]'), qty);
+            });
+
+            var kitchenForm = document.getElementById('send-kitchen-form');
+            if (kitchenForm) {
+                kitchenForm.addEventListener('submit', function () {
+                    var container = document.getElementById('send-kitchen-qty-inputs');
+                    if (!container) return;
+                    container.innerHTML = '';
+                    document.querySelectorAll('[data-cart-row="true"]').forEach(function (row) {
+                        var id = row.getAttribute('data-id');
+                        var input = row.querySelector('.qty-input');
+                        if (!id || !input) return;
+                        var hidden = document.createElement('input');
+                        hidden.type = 'hidden';
+                        hidden.name = 'qty[' + id + ']';
+                        hidden.value = Math.max(1, parseInt(input.value, 10) || 1);
+                        container.appendChild(hidden);
+                    });
+                });
             }
 
-            function updateCartTotal() {
+            document.querySelectorAll('[data-cart-checkout-link="true"]').forEach(function (link) {
+                link.addEventListener('click', function (event) {
+                    flushTimersNow();
+                    var pending = Object.values(pendingSyncs);
+                    if (pending.length === 0) return;
+                    event.preventDefault();
+                    var targetHref = link.getAttribute('href');
+                    Promise.all(pending).finally(function () {
+                        window.location.href = targetHref;
+                    });
+                });
+            });
+
+            function applyRowUpdate(row, qty) {
+                if (!row) return;
+                var itemId = row.getAttribute('data-id');
+                var price = parseInt(row.getAttribute('data-price'), 10) || 0;
+                var amountElement = row.querySelector('.item-amount');
+                if (amountElement) {
+                    amountElement.textContent = formatCurrency(price * qty) + '₫';
+                }
+
+                updateCartSummaryUI();
+                scheduleServerSync(itemId, qty);
+            }
+
+            function sendSyncRequest(itemId, qty) {
+                var req = fetch(updateQtyUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify({ id: itemId, qty: qty })
+                })
+                .then(function (res) { return res.ok ? res.json() : null; })
+                .then(function (data) {
+                    if (!data || !data.success) return;
+                    renderServerSummary(data);
+                })
+                .catch(function () {})
+                .finally(function () {
+                    delete pendingSyncs[itemId];
+                });
+
+                pendingSyncs[itemId] = req;
+                return req;
+            }
+
+            function flushTimersNow() {
+                Object.keys(syncTimers).forEach(function (itemId) {
+                    clearTimeout(syncTimers[itemId]);
+                    delete syncTimers[itemId];
+                    var row = document.querySelector('[data-cart-row="true"][data-id="' + itemId + '"]');
+                    var input = row ? row.querySelector('.qty-input') : null;
+                    if (input) {
+                        var qty = Math.max(1, parseInt(input.value, 10) || 1);
+                        sendSyncRequest(itemId, qty);
+                    }
+                });
+            }
+
+            function scheduleServerSync(itemId, qty) {
+                if (!itemId) return;
+                if (syncTimers[itemId]) {
+                    clearTimeout(syncTimers[itemId]);
+                }
+                syncTimers[itemId] = setTimeout(function () {
+                    delete syncTimers[itemId];
+                    sendSyncRequest(itemId, qty);
+                }, 150);
+            }
+
+            function updateCartSummaryUI() {
                 var rows = document.querySelectorAll('[data-cart-row="true"]');
-                var total = 0;
+                var subtotal = 0;
+                var totalQty = 0;
+
                 rows.forEach(function (row) {
                     var price = parseInt(row.getAttribute('data-price'), 10) || 0;
                     var input = row.querySelector('.qty-input');
                     if (!input) return;
                     var qty = parseInt(input.value, 10);
                     if (isNaN(qty) || qty < 1) qty = 1;
-                    total += price * qty;
+                    subtotal += price * qty;
+                    totalQty += qty;
                 });
-                var totalElement = document.getElementById('cart-total-amount');
-                if (totalElement) totalElement.textContent = formatCurrency(total) + '₫';
+
+                var discount = isTableOrder ? Math.round(subtotal * 0.1) : 0;
+                var shippingFee = isTableOrder ? 0 : (subtotal >= shippingFreeThreshold ? 0 : shippingBaseFee);
+                var grandTotal = Math.max(0, subtotal - discount + shippingFee);
+
+                applySummaryValues(subtotal, discount, shippingFee, grandTotal, totalQty);
+            }
+
+            function renderServerSummary(data) {
+                applySummaryValues(
+                    Number(data.subtotal || 0),
+                    Number(data.discount_amount || 0),
+                    Number(data.shipping_fee || 0),
+                    Number(data.total || 0),
+                    Number(data.count || 0)
+                );
+            }
+
+            function applySummaryValues(subtotal, discount, shippingFee, grandTotal, totalQty) {
+                var subtotalEl = document.getElementById('cart-total-amount');
+                if (subtotalEl) subtotalEl.textContent = formatCurrency(subtotal) + '₫';
+
+                var discountEl = document.getElementById('cart-table-discount');
+                if (discountEl) discountEl.textContent = '-' + formatCurrency(discount) + '₫';
+
+                var shippingEl = document.getElementById('cart-shipping-fee');
+                var shippingHintEl = document.getElementById('cart-shipping-hint');
+                if (shippingEl) {
+                    if (shippingFee === 0) {
+                        shippingEl.textContent = 'Miễn phí (0₫)';
+                        shippingEl.className = 'text-emerald-700 font-semibold';
+                    } else {
+                        shippingEl.textContent = formatCurrency(shippingFee) + '₫';
+                        shippingEl.className = 'font-bold text-stone-900';
+                    }
+                }
+                if (shippingHintEl) {
+                    if (shippingFee === 0) {
+                        shippingHintEl.textContent = 'Đã đạt mức miễn phí giao hàng (đơn từ ' + formatCurrency(shippingFreeThreshold) + '₫).';
+                    } else {
+                        var missing = Math.max(0, shippingFreeThreshold - subtotal);
+                        shippingHintEl.textContent = 'Miễn phí giao hàng cho đơn từ ' + formatCurrency(shippingFreeThreshold) + '₫ (thêm ' + formatCurrency(missing) + '₫).';
+                    }
+                }
+
+                var grandTotalEl = document.getElementById('cart-grand-total');
+                if (grandTotalEl) grandTotalEl.textContent = formatCurrency(grandTotal) + '₫';
+
+                document.querySelectorAll('.global-cart-badge').forEach(function (badge) {
+                    badge.textContent = totalQty;
+                });
+            }
+
+            function formatCurrency(value) {
+                if (typeof Intl !== 'undefined' && Intl.NumberFormat) {
+                    return new Intl.NumberFormat('vi-VN').format(value);
+                }
+                return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
             }
         });
     </script>
