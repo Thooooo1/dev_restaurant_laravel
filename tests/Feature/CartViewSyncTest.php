@@ -50,12 +50,18 @@ class CartViewSyncTest extends TestCase
             ->get(route('site.cart'));
 
         $response->assertStatus(200);
-        $response->assertSee('Giỏ Hàng Giao Tận Nơi');
+        $response->assertSee('Giỏ hàng');
+        $response->assertSee('Hình thức phục vụ');
+        $response->assertSee('Ăn tại quán (-10%)');
+        $response->assertSee('Giao tận nơi');
         $response->assertSee('200.000₫');
         $response->assertSee('25.000₫');
         $response->assertSee('225.000₫');
         $response->assertDontSee('apply_discount');
-        $response->assertDontSee('action="' . route('site.updatecart') . '"', false);
+        $this->assertDoesNotMatchRegularExpression(
+            '/<form[^>]*updatecart[^>]*>.*?delcart.*?<\/form>/is',
+            $response->getContent()
+        );
 
         // 2. Above free-shipping threshold (600.000đ -> Miễn phí (0₫), total 600.000đ)
         $responseFree = $this->actingAs($customer)
@@ -134,5 +140,62 @@ class CartViewSyncTest extends TestCase
             ->get(route('site.cart'))
             ->assertStatus(200)
             ->assertSee('Giỏ Hàng Trống');
+    }
+
+    public function test_switch_dining_mode_updates_cart_between_dine_in_and_delivery(): void
+    {
+        $customer = $this->createCustomer();
+        $product = Product::findOrFail(1);
+        $product->update([
+            'price_buy' => 200000,
+            'price_sale' => 200000,
+            'status' => 1,
+            'qty' => 20,
+        ]);
+
+        $sessionCart = [
+            $product->id => [
+                'id' => $product->id,
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'price' => 200000,
+                'qty' => 1,
+                'image' => $product->image,
+                'discount' => 0,
+            ],
+        ];
+
+        // Switch to dine_in -> 10% off (20.000đ), total 180.000đ, no shipping
+        $this->actingAs($customer)
+            ->withSession(['cart_' . $customer->id => $sessionCart])
+            ->postJson(route('site.cart.switchDiningMode'), ['mode' => 'dine_in'])
+            ->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'dining_mode' => 'dine_in',
+                'is_table_order' => true,
+                'discount_amount' => 20000,
+                'shipping_fee' => 0,
+                'total' => 180000,
+            ]);
+
+        $this->actingAs($customer)
+            ->get(route('site.cart'))
+            ->assertStatus(200)
+            ->assertSee('180.000₫')
+            ->assertSee('-20.000₫');
+
+        // Switch back to delivery -> shipping 25.000đ, total 225.000đ
+        $this->actingAs($customer)
+            ->postJson(route('site.cart.switchDiningMode'), ['mode' => 'delivery'])
+            ->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'dining_mode' => 'delivery',
+                'is_table_order' => false,
+                'discount_amount' => 0,
+                'shipping_fee' => 25000,
+                'total' => 225000,
+            ]);
     }
 }
