@@ -282,6 +282,15 @@
                                 Tóm Tắt Đơn Hàng
                             </h3>
 
+                            <!-- Verified Table Status inside Summary (when Dine-in + QR verified) -->
+                            <div id="summary-verified-table-badge" class="{{ ($isTableActive && $hasVerifiedTable) ? '' : 'hidden' }} pb-4 border-b border-stone-100 space-y-0.5">
+                                <p class="text-xs font-bold text-emerald-700">Đã xác thực bàn ăn</p>
+                                <p id="summary-verified-table-name" class="font-bold text-stone-900 text-sm">
+                                    {{ $tableName }}@if(!empty($tableFloorName)) – {{ $tableFloorName }}@endif
+                                </p>
+                                <p class="text-xs text-stone-500">Hình thức phục vụ: Ăn tại quán</p>
+                            </div>
+
                             <div class="space-y-3 text-xs sm:text-sm">
                                 <div class="flex items-center justify-between text-stone-600">
                                     <span>Tạm tính món:</span>
@@ -319,31 +328,53 @@
 
                             <!-- Grand total -->
                             <div class="pt-4 border-t border-stone-100 flex items-baseline justify-between">
-                                <span class="font-bold text-sm text-stone-800">Tổng thanh toán:</span>
+                                <span id="cart-grand-total-label" class="font-bold text-sm text-stone-800">
+                                    {{ $isTableActive ? 'Tổng tiền gọi món:' : 'Tổng thanh toán:' }}
+                                </span>
                                 <span id="cart-grand-total" class="font-serif text-2xl font-bold text-[#C25E00]">
                                     {{ $pricingSummary['total_formatted'] }}
                                 </span>
                             </div>
 
                             <!-- Primary Action: Dine-in (with verified QR table) -->
-                            <div id="action-dinein-verified" class="{{ ($isTableActive && $hasVerifiedTable) ? '' : 'hidden' }}">
+                            <div id="action-dinein-verified" class="{{ ($isTableActive && $hasVerifiedTable) ? '' : 'hidden' }} space-y-2.5">
                                 <form action="{{ route('site.updatecart') }}" method="POST" id="send-kitchen-form">
                                     @csrf
                                     <div id="send-kitchen-qty-inputs"></div>
                                     <button type="submit" 
                                             onclick="return confirm('Xác nhận gửi thực đơn cho nhân viên nhà bếp?')" 
-                                            class="w-full py-4 rounded-none sm:rounded-sm bg-stone-900 hover:bg-[#C25E00] text-white font-bold text-xs uppercase tracking-[0.2em] shadow-xs hover:shadow-md transition-all flex items-center justify-center cursor-pointer">
+                                            class="w-full py-3.5 rounded-none sm:rounded-sm bg-[#C25E00] hover:bg-[#A34E00] text-white font-bold text-xs sm:text-sm uppercase tracking-[0.14em] shadow-xs hover:shadow-md transition-all flex items-center justify-center cursor-pointer">
                                         <span>Xác Nhận Gọi Món</span>
                                     </button>
                                 </form>
+                                <p class="text-[11px] text-stone-500 text-center">
+                                    Yêu cầu gọi món sẽ được chuyển đến nhân viên phục vụ.
+                                </p>
                             </div>
 
                             <!-- Primary Action: Dine-in without verified QR table -->
-                            <div id="action-dinein-need-qr" class="{{ ($isTableActive && !$hasVerifiedTable) ? '' : 'hidden' }} p-4 rounded-none sm:rounded-sm bg-amber-50 border border-amber-200 space-y-2 text-center">
-                                <p class="text-xs font-bold text-stone-900">Chưa xác định bàn ăn</p>
-                                <p class="text-[11px] text-stone-600 leading-relaxed">
-                                    Vui lòng quét mã QR đặt tại bàn để xác nhận bàn phục vụ và gửi thực đơn vào bếp.
-                                </p>
+                            <div id="action-dinein-need-qr" class="{{ ($isTableActive && !$hasVerifiedTable) ? '' : 'hidden' }} space-y-3">
+                                <div class="p-4 rounded-none sm:rounded-sm bg-amber-50/90 border border-amber-200 space-y-1.5 text-center">
+                                    <p class="text-xs sm:text-sm font-bold text-stone-900">Chưa xác định bàn ăn</p>
+                                    <p class="text-xs text-stone-700 leading-relaxed">
+                                        Vui lòng sử dụng camera điện thoại để quét mã QR được đặt tại bàn của quý khách.
+                                    </p>
+                                    <p class="text-[11px] text-stone-500 leading-relaxed">
+                                        Sau khi xác thực bàn, quý khách có thể gửi yêu cầu gọi món đến nhà hàng.
+                                    </p>
+                                </div>
+                                <button type="button" 
+                                        disabled 
+                                        class="w-full py-3.5 rounded-none sm:rounded-sm bg-stone-200 text-stone-400 font-bold text-xs sm:text-sm uppercase tracking-[0.14em] cursor-not-allowed">
+                                    Xác Nhận Gọi Món
+                                </button>
+                                <div class="text-center">
+                                    <button type="button" 
+                                            data-dining-mode="delivery"
+                                            class="text-xs font-semibold text-[#C25E00] hover:text-[#A34E00] hover:underline cursor-pointer">
+                                        Chuyển sang giao hàng tận nơi
+                                    </button>
+                                </div>
                             </div>
 
                             <!-- Primary Action: Delivery -->
@@ -528,6 +559,16 @@
                     } else {
                         subtitleEl.textContent = 'Giao món ăn đến địa chỉ của khách hàng.';
                     }
+                }
+
+                var verifiedBadge = document.getElementById('summary-verified-table-badge');
+                if (verifiedBadge) {
+                    verifiedBadge.classList.toggle('hidden', !(isTableOrder && hasVerifiedTable));
+                }
+
+                var grandTotalLabel = document.getElementById('cart-grand-total-label');
+                if (grandTotalLabel) {
+                    grandTotalLabel.textContent = isTableOrder ? 'Tổng tiền gọi món:' : 'Tổng thanh toán:';
                 }
 
                 var discountRow = document.getElementById('summary-table-discount-row');

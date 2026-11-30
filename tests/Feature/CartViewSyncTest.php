@@ -183,7 +183,28 @@ class CartViewSyncTest extends TestCase
             ->get(route('site.cart'))
             ->assertStatus(200)
             ->assertSee('180.000₫')
-            ->assertSee('-20.000₫');
+            ->assertSee('-20.000₫')
+            ->assertSee('Tổng tiền gọi món:')
+            ->assertSee('Chưa xác định bàn ăn')
+            ->assertSee('Vui lòng sử dụng camera điện thoại để quét mã QR')
+            ->assertSee('Chuyển sang giao hàng tận nơi');
+
+        // Verified table session -> displays confirmed badge inside summary
+        $this->actingAs($customer)
+            ->withSession([
+                'cart_' . $customer->id => $sessionCart,
+                'dining_mode' => 'dine_in',
+                'is_table_order' => true,
+                'table_id' => 3,
+                'table_name' => 'Bàn 03',
+                'table_floor_name' => 'Tầng 1',
+                'table_verified_3' => true,
+            ])
+            ->get(route('site.cart'))
+            ->assertStatus(200)
+            ->assertSee('Đã xác thực bàn ăn')
+            ->assertSee('Bàn 03 – Tầng 1')
+            ->assertSee('Xác Nhận Gọi Món');
 
         // Switch back to delivery -> shipping 25.000đ, total 225.000đ
         $this->actingAs($customer)
