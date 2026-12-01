@@ -25,110 +25,25 @@
         $shippingFee = (!$isDineIn && $finalTotal > $itemsSubtotal) ? ($finalTotal - $itemsSubtotal) : 0;
         $discountAmount = ($isDineIn && $finalTotal < $itemsSubtotal) ? ($itemsSubtotal - $finalTotal) : 0;
 
-        // Xác định cấu hình trạng thái thống nhất với nghiệp vụ
-        if ($orderStatus === \App\Enums\OrderStatus::CANCELLED) {
-            $statusConfig = [
-                'label' => 'Đã hủy',
-                'bg' => 'bg-rose-50',
-                'text' => 'text-rose-700',
-                'border' => 'border-rose-200',
-                'dot' => 'bg-rose-500',
-                'desc' => 'Đơn hàng đã bị hủy.',
-            ];
-        } elseif ($isDineIn) {
-            $statusConfig = match ($orderStatus) {
-                \App\Enums\OrderStatus::PENDING => [
-                    'label' => 'Chờ xác nhận',
-                    'bg' => 'bg-amber-50',
-                    'text' => 'text-amber-700',
-                    'border' => 'border-amber-200',
-                    'dot' => 'bg-amber-500',
-                    'desc' => 'Yêu cầu gọi món tại bàn đang chờ nhân viên tiếp nhận.',
-                ],
-                \App\Enums\OrderStatus::PROCESSING => [
-                    'label' => $isPaid ? 'Đã thanh toán' : 'Đang phục vụ',
-                    'bg' => 'bg-orange-50',
-                    'text' => 'text-orange-700',
-                    'border' => 'border-orange-200',
-                    'dot' => 'bg-orange-500 animate-pulse',
-                    'desc' => 'Bếp đang chế biến món ăn và phục vụ tại bàn.',
-                ],
-                default => [
-                    'label' => 'Hoàn tất dùng bữa',
-                    'bg' => 'bg-emerald-50',
-                    'text' => 'text-emerald-700',
-                    'border' => 'border-emerald-200',
-                    'dot' => 'bg-emerald-500',
-                    'desc' => 'Cảm ơn quý khách đã dùng bữa tại CIVILIZE.',
-                ],
-            };
+        $statusSummary = $order->customer_status_summary;
+
+        // Xác định cấu hình màu sắc thống nhất theo trạng thái xử lý & thanh toán
+        if ($orderStatus === \App\Enums\OrderStatus::CANCELLED || $delivStatus === \App\Models\Order::DELIVERY_FAILED) {
+            $badgeTone = ['bg' => 'bg-rose-50', 'text' => 'text-rose-700', 'border' => 'border-rose-200', 'dot' => 'bg-rose-500'];
+        } elseif ($orderStatus === \App\Enums\OrderStatus::COMPLETED || $delivStatus === \App\Models\Order::DELIVERY_DELIVERED) {
+            $badgeTone = ['bg' => 'bg-emerald-50', 'text' => 'text-emerald-700', 'border' => 'border-emerald-200', 'dot' => 'bg-emerald-500'];
+        } elseif ($isUnpaidPrepaid) {
+            $badgeTone = ['bg' => 'bg-amber-50', 'text' => 'text-[#C25E00]', 'border' => 'border-amber-200', 'dot' => 'bg-[#C25E00] animate-pulse'];
+        } elseif ($orderStatus === \App\Enums\OrderStatus::PROCESSING) {
+            $badgeTone = ['bg' => 'bg-orange-50', 'text' => 'text-orange-700', 'border' => 'border-orange-200', 'dot' => 'bg-orange-500 animate-pulse'];
         } else {
-            // Đơn hàng giao tận nơi / mang về
-            if ($isUnpaidPrepaid) {
-                $statusConfig = [
-                    'label' => 'Chờ thanh toán',
-                    'bg' => 'bg-amber-50',
-                    'text' => 'text-[#C25E00]',
-                    'border' => 'border-amber-200',
-                    'dot' => 'bg-[#C25E00] animate-pulse',
-                    'desc' => 'Vui lòng hoàn tất thanh toán để nhà hàng xác nhận và chuẩn bị đơn hàng.',
-                ];
-            } elseif ($delivStatus === \App\Models\Order::DELIVERY_FAILED) {
-                $statusConfig = [
-                    'label' => 'Giao hàng thất bại',
-                    'bg' => 'bg-rose-50',
-                    'text' => 'text-rose-700',
-                    'border' => 'border-rose-200',
-                    'dot' => 'bg-rose-500',
-                    'desc' => $order->delivery_note ?: 'Nhân viên giao hàng không liên lạc được với người nhận.',
-                ];
-            } elseif ($orderStatus === \App\Enums\OrderStatus::COMPLETED || $delivStatus === \App\Models\Order::DELIVERY_DELIVERED) {
-                $statusConfig = [
-                    'label' => 'Giao hàng thành công',
-                    'bg' => 'bg-emerald-50',
-                    'text' => 'text-emerald-700',
-                    'border' => 'border-emerald-200',
-                    'dot' => 'bg-emerald-500',
-                    'desc' => 'Đơn hàng đã được giao thành công. Chúc quý khách ngon miệng!',
-                ];
-            } elseif ($delivStatus === \App\Models\Order::DELIVERY_DELIVERING) {
-                $statusConfig = [
-                    'label' => 'Đang giao hàng',
-                    'bg' => 'bg-orange-50',
-                    'text' => 'text-orange-700',
-                    'border' => 'border-orange-200',
-                    'dot' => 'bg-orange-500 animate-pulse',
-                    'desc' => 'Nhân viên giao hàng đang trên đường giao đơn hàng đến bạn.',
-                ];
-            } elseif ($delivStatus === \App\Models\Order::DELIVERY_PICKED_UP) {
-                $statusConfig = [
-                    'label' => 'Đã nhận hàng',
-                    'bg' => 'bg-orange-50',
-                    'text' => 'text-orange-700',
-                    'border' => 'border-orange-200',
-                    'dot' => 'bg-orange-500 animate-pulse',
-                    'desc' => 'Nhân viên giao hàng đã tiếp nhận món từ nhà hàng.',
-                ];
-            } elseif ($orderStatus === \App\Enums\OrderStatus::PROCESSING) {
-                $statusConfig = [
-                    'label' => 'Đang chuẩn bị món',
-                    'bg' => 'bg-orange-50',
-                    'text' => 'text-orange-700',
-                    'border' => 'border-orange-200',
-                    'dot' => 'bg-orange-500 animate-pulse',
-                    'desc' => 'Nhà hàng đã xác nhận và đầu bếp đang chế biến món ăn.',
-                ];
-            } else {
-                $statusConfig = [
-                    'label' => 'Chờ xác nhận',
-                    'bg' => 'bg-amber-50',
-                    'text' => 'text-amber-700',
-                    'border' => 'border-amber-200',
-                    'dot' => 'bg-amber-500',
-                    'desc' => 'Nhà hàng đã nhận đơn và đang xác nhận với nhà bếp.',
-                ];
-            }
+            $badgeTone = ['bg' => 'bg-amber-50', 'text' => 'text-amber-700', 'border' => 'border-amber-200', 'dot' => 'bg-amber-500'];
         }
+
+        $statusConfig = array_merge($badgeTone, [
+            'label' => $statusSummary['label'],
+            'desc' => $statusSummary['desc'],
+        ]);
 
         // Bước tiến trình (0 = Chờ thanh toán chưa khởi động quy trình chế biến/giao)
         if ($isDineIn) {

@@ -10,32 +10,9 @@
             ? $order->paid_at->format('H:i - d/m/Y')
             : ($isPaidInitial ? now()->format('H:i - d/m/Y') : now()->format('H:i - d/m/Y'));
 
-        $orderStatusInt = (int) $order->status;
-        if ($isDineIn) {
-            $orderStatusLabelInitial = match ($orderStatusInt) {
-                \App\Enums\OrderStatus::PENDING => 'Chờ xác nhận',
-                \App\Enums\OrderStatus::PROCESSING => $isPaidInitial ? 'Đã thanh toán' : 'Đang phục vụ tại bàn',
-                default => 'Hoàn tất dùng bữa',
-            };
-            $orderGuideCopy = 'Nhà hàng đã ghi nhận thanh toán cho bàn phục vụ của quý khách.';
-        } elseif ($order->isTakeaway() || $order->isPos()) {
-            $orderStatusLabelInitial = $orderStatusInt === \App\Enums\OrderStatus::COMPLETED
-                ? 'Đã hoàn tất'
-                : 'Nhà hàng đang chuẩn bị món';
-            $orderGuideCopy = 'Nhà hàng sẽ chuẩn bị và bàn giao món ăn cho quý khách.';
-        } else {
-            $orderStatusLabelInitial = match ($order->delivery_status) {
-                \App\Models\Order::DELIVERY_PICKED_UP => 'Đã nhận hàng',
-                \App\Models\Order::DELIVERY_DELIVERING => 'Đang giao hàng',
-                \App\Models\Order::DELIVERY_DELIVERED => 'Giao hàng thành công',
-                default => $orderStatusInt === \App\Enums\OrderStatus::COMPLETED
-                    ? 'Giao hàng thành công'
-                    : ($orderStatusInt === \App\Enums\OrderStatus::PROCESSING
-                        ? 'Chờ nhà hàng xác nhận & chuẩn bị món'
-                        : 'Chờ nhà hàng xác nhận'),
-            };
-            $orderGuideCopy = 'Nhà hàng sẽ tiếp nhận và chuẩn bị món ăn sau khi xác nhận đơn hàng.';
-        }
+        $statusSummary = $order->customer_status_summary;
+        $orderStatusLabelInitial = $statusSummary['label'];
+        $orderStatusDescInitial = $statusSummary['desc'];
 
         $trackUrl = (auth()->check() && (int)$order->user_id === (int)auth()->id())
             ? route('site.orders.detail', $order->id)
@@ -47,20 +24,19 @@
 
     <div class="bg-[#FAF8F5] min-h-screen py-8 sm:py-10">
         <div class="container mx-auto px-4 sm:px-6 max-w-5xl">
-            <!-- Header -->
-            <div class="text-center mb-6 sm:mb-8">
-                <span class="block text-[11px] font-bold uppercase tracking-[0.2em] text-[#C25E00] mb-1">
-                    CIVILIZE RESTAURANT
-                </span>
-                <h1 class="font-serif text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
-                    Thanh toán đơn hàng
-                </h1>
-                <p id="pageHeaderSubtitle" class="text-xs sm:text-sm text-stone-600 mt-1 max-w-lg mx-auto">
-                    {{ $isPaidInitial ? 'Giao dịch của quý khách đã được hệ thống xác nhận thành công.' : 'Hoàn tất thanh toán để nhà hàng tiếp nhận và chuẩn bị đơn hàng của quý khách.' }}
-                </p>
-            </div>
-
             @if(!$isPaidInitial)
+                <!-- Header (Chỉ hiển thị ở trạng thái chờ / hết hạn để không lặp tiêu đề khi đã thanh toán thành công) -->
+                <div id="pageHeaderBlock" class="text-center mb-6 sm:mb-8">
+                    <span class="block text-[11px] font-bold uppercase tracking-[0.2em] text-[#C25E00] mb-1">
+                        CIVILIZE RESTAURANT
+                    </span>
+                    <h1 class="font-serif text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
+                        Thanh toán đơn hàng
+                    </h1>
+                    <p id="pageHeaderSubtitle" class="text-xs sm:text-sm text-stone-600 mt-1 max-w-2xl mx-auto">
+                        Hoàn tất thanh toán để nhà hàng tiếp nhận và chuẩn bị đơn hàng của quý khách.
+                    </p>
+                </div>
                 <!-- STATE 1: CHỜ THANH TOÁN (2 cột cân đối, chỉ tồn tại khi đơn chưa thanh toán) -->
                 <div id="qrPendingState" class="{{ $isExpiredInitial ? 'hidden' : '' }} grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
                     <!-- Left Column: QR Code & Live Polling Status -->
@@ -219,11 +195,14 @@
             <!-- STATE 3: THANH TOÁN THÀNH CÔNG (Thay thế hoàn toàn khu vực QR & đếm ngược) -->
             <div id="qrSuccessState" class="{{ $isPaidInitial ? '' : 'hidden' }} max-w-3xl mx-auto">
                 <div class="text-center mb-6">
-                    <div class="w-14 h-14 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center text-2xl mx-auto mb-3.5">
+                    <span class="block text-[11px] font-bold uppercase tracking-[0.2em] text-[#C25E00] mb-3">
+                        CIVILIZE RESTAURANT
+                    </span>
+                    <div class="w-12 h-12 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center text-xl mx-auto mb-3">
                         <i class="fa-solid fa-check"></i>
                     </div>
                     <h2 class="font-serif text-2xl sm:text-3xl font-bold text-stone-900">
-                        Thanh toán thành công!
+                        Thanh toán thành công
                     </h2>
                     <p class="text-xs sm:text-sm text-stone-600 mt-1.5 leading-relaxed">
                         Cảm ơn quý khách đã lựa chọn nhà hàng. Giao dịch của quý khách đã được xác nhận.
@@ -233,103 +212,103 @@
                 <!-- 2 Khối thông tin cân đối -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch">
                     <!-- Khối bên trái: Thông tin giao dịch -->
-                    <div class="bg-white rounded-sm border border-stone-200/90 p-5 sm:p-6 flex flex-col justify-between">
-                        <div>
-                            <div class="flex items-center gap-2 pb-3.5 border-b border-stone-100">
-                                <i class="fa-regular fa-file-lines text-[#C25E00]"></i>
-                                <h3 class="font-serif text-base font-bold text-stone-900">Thông tin giao dịch</h3>
-                            </div>
+                    <div class="bg-white rounded-sm border border-stone-200/90 p-5 sm:p-6 flex flex-col">
+                        <div class="flex items-center gap-2 pb-3 border-b border-stone-100">
+                            <i class="fa-regular fa-file-lines text-[#C25E00]"></i>
+                            <h3 class="font-serif text-base font-bold text-stone-900">Thông tin giao dịch</h3>
+                        </div>
 
-                            <div class="py-4 border-b border-stone-100">
-                                <span class="block text-xs text-stone-500 mb-1">Số tiền đã thanh toán</span>
-                                <span class="text-2xl sm:text-3xl font-extrabold text-[#C25E00] tabular-nums">
-                                    {{ number_format($order->total_price, 0, ',', '.') }}₫
+                        <div class="py-3.5 border-b border-stone-100">
+                            <span class="block text-xs text-stone-500 mb-1">Số tiền đã thanh toán</span>
+                            <span class="text-2xl sm:text-3xl font-extrabold text-[#C25E00] tabular-nums">
+                                {{ number_format($order->total_price, 0, ',', '.') }}₫
+                            </span>
+                        </div>
+
+                        <div class="pt-3.5 space-y-2.5 text-xs sm:text-sm">
+                            <div>
+                                <span class="block text-xs text-stone-500">Mã đơn hàng</span>
+                                <strong class="text-stone-900 font-bold">#ORD-{{ $order->id }}</strong>
+                            </div>
+                            <div>
+                                <span class="block text-xs text-stone-500">Phương thức thanh toán</span>
+                                <strong class="text-stone-900 font-bold">{{ $order->payment_method_name }}</strong>
+                            </div>
+                            <div>
+                                <span class="block text-xs text-stone-500">Nội dung chuyển khoản</span>
+                                <strong class="text-stone-900 font-mono font-bold">{{ $memo }}</strong>
+                            </div>
+                            <div>
+                                <span class="block text-xs text-stone-500">Thời gian xác nhận giao dịch</span>
+                                <strong id="successPaidAt" class="text-stone-900 font-semibold">{{ $paidAtFormatted }}</strong>
+                            </div>
+                            <div>
+                                <span class="block text-xs text-stone-500 mb-0.5">Trạng thái thanh toán</span>
+                                <span class="inline-flex items-center gap-1.5 text-emerald-700 font-bold text-xs sm:text-sm">
+                                    <i class="fa-regular fa-circle-check"></i>
+                                    <span>Đã thanh toán</span>
                                 </span>
-                            </div>
-
-                            <div class="pt-4 space-y-3 text-xs sm:text-sm">
-                                <div>
-                                    <span class="block text-xs text-stone-500">Mã đơn hàng</span>
-                                    <strong class="text-stone-900 font-bold">#ORD-{{ $order->id }}</strong>
-                                </div>
-                                <div>
-                                    <span class="block text-xs text-stone-500">Phương thức thanh toán</span>
-                                    <strong class="text-stone-900 font-bold">{{ $order->payment_method_name }}</strong>
-                                </div>
-                                <div>
-                                    <span class="block text-xs text-stone-500">Nội dung chuyển khoản</span>
-                                    <strong class="text-stone-900 font-mono font-bold">{{ $memo }}</strong>
-                                </div>
-                                <div>
-                                    <span class="block text-xs text-stone-500">Thời gian xác nhận giao dịch</span>
-                                    <strong id="successPaidAt" class="text-stone-900 font-semibold">{{ $paidAtFormatted }}</strong>
-                                </div>
-                                <div>
-                                    <span class="block text-xs text-stone-500 mb-0.5">Trạng thái thanh toán</span>
-                                    <span class="inline-flex items-center gap-1.5 text-emerald-700 font-bold text-xs sm:text-sm">
-                                        <i class="fa-regular fa-circle-check"></i>
-                                        <span>Đã thanh toán</span>
-                                    </span>
-                                </div>
                             </div>
                         </div>
                     </div>
 
                     <!-- Khối bên phải: Thông tin đơn hàng -->
-                    <div class="bg-white rounded-sm border border-stone-200/90 p-5 sm:p-6 flex flex-col justify-between">
-                        <div>
-                            <div class="flex items-center gap-2 pb-3.5 border-b border-stone-100">
-                                <i class="fa-solid fa-utensils text-[#C25E00]"></i>
-                                <h3 class="font-serif text-base font-bold text-stone-900">Thông tin đơn hàng</h3>
-                            </div>
+                    <div class="bg-white rounded-sm border border-stone-200/90 p-5 sm:p-6 flex flex-col">
+                        <div class="flex items-center gap-2 pb-3 border-b border-stone-100">
+                            <i class="fa-solid fa-utensils text-[#C25E00]"></i>
+                            <h3 class="font-serif text-base font-bold text-stone-900">Thông tin đơn hàng</h3>
+                        </div>
 
-                            <div class="pt-4 space-y-3.5 text-xs sm:text-sm">
-                                <div>
-                                    <span class="block text-xs text-stone-500">Hình thức phục vụ</span>
-                                    <strong class="text-stone-900 font-bold">{{ $order->order_style_name }}</strong>
-                                </div>
-                                <div>
-                                    <span class="block text-xs text-stone-500">{{ $isDineIn ? 'Khách hàng' : 'Người nhận' }}</span>
-                                    <strong class="text-stone-900 font-bold">{{ $order->customer_name }}</strong>
-                                </div>
-                                <div>
-                                    <span class="block text-xs text-stone-500">{{ $isDineIn ? 'Bàn phục vụ' : 'Địa chỉ giao hàng' }}</span>
-                                    <p class="text-stone-900 font-medium leading-relaxed">
-                                        @if($isDineIn)
-                                            {{ $order->table ? ($order->table->name . ' - ' . ($order->table->floor->name ?? 'Khu vực chính')) : 'Tại nhà hàng' }}
-                                        @else
-                                            {{ $order->address ?: 'Tại nhà hàng' }}
-                                        @endif
-                                    </p>
-                                </div>
+                        <div class="pt-3.5 space-y-2.5 text-xs sm:text-sm">
+                            <div>
+                                <span class="block text-xs text-stone-500">Hình thức phục vụ</span>
+                                <strong class="text-stone-900 font-bold">{{ $order->order_style_name }}</strong>
+                            </div>
+                            <div>
+                                <span class="block text-xs text-stone-500">{{ $isDineIn ? 'Khách hàng' : 'Người nhận' }}</span>
+                                <strong class="text-stone-900 font-bold">{{ $order->customer_name }}</strong>
+                                @if(!empty($order->phone) || $order->customer_phone !== '---')
+                                    <span class="block text-xs text-stone-600 font-mono mt-0.5">{{ $order->phone ?: $order->customer_phone }}</span>
+                                @endif
+                            </div>
+                            <div>
+                                <span class="block text-xs text-stone-500">{{ $isDineIn ? 'Bàn phục vụ' : 'Địa chỉ giao hàng' }}</span>
+                                <p class="text-stone-900 font-medium leading-relaxed">
+                                    @if($isDineIn)
+                                        {{ $order->table ? ($order->table->name . ' - ' . ($order->table->floor->name ?? 'Khu vực chính')) : 'Tại nhà hàng' }}
+                                    @else
+                                        {{ $order->address ?: 'Tại nhà hàng' }}
+                                    @endif
+                                </p>
                             </div>
                         </div>
 
-                        <div class="mt-5 pt-4 border-t border-stone-100 space-y-2 text-xs">
+                        <div class="mt-4 pt-3.5 border-t border-stone-100 space-y-1.5 text-xs sm:text-sm">
+                            <span class="block text-xs text-stone-500">Trạng thái xử lý đơn hàng</span>
                             <div class="flex items-center gap-2 text-[#B45309] font-bold">
-                                <i class="fa-regular fa-clock"></i>
+                                <i class="fa-regular fa-clock text-xs"></i>
                                 <span id="successOrderStatusLabel">{{ $orderStatusLabelInitial }}</span>
                             </div>
-                            <p class="text-stone-600 leading-relaxed">
-                                {{ $orderGuideCopy }}
+                            <p id="successOrderStatusDesc" class="text-xs text-stone-600 leading-relaxed">
+                                {{ $orderStatusDescInitial }}
                             </p>
-                            <div class="flex items-center gap-1.5 text-stone-500 pt-1">
+                            <div class="flex items-center gap-1.5 text-xs text-stone-500 pt-1.5">
                                 <i class="fa-solid fa-phone text-[11px]"></i>
-                                <span>Liên hệ nhà hàng khi cần hỗ trợ: <strong class="text-stone-700">{{ $hotline }}</strong></span>
+                                <span>Hỗ trợ đơn hàng: <strong class="text-stone-700">{{ $hotline }}</strong></span>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- 2 Nút hành động -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
+                <!-- 2 Nút hành động (Thống nhất kiểu chữ) -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5">
                     <a href="{{ route('site.home') }}"
                        class="py-3 px-5 bg-white hover:bg-stone-50 text-stone-800 border border-stone-300 font-bold text-xs sm:text-sm rounded-sm transition-colors text-center">
                         Về trang chủ
                     </a>
                     <a href="{{ $trackUrl }}"
-                       class="py-3 px-5 bg-[#C25E00] hover:bg-[#A34E00] text-white font-bold text-xs sm:text-sm uppercase tracking-wider rounded-sm transition-colors text-center">
-                        THEO DÕI ĐƠN HÀNG
+                       class="py-3 px-5 bg-[#C25E00] hover:bg-[#A34E00] text-white font-bold text-xs sm:text-sm rounded-sm transition-colors text-center">
+                        Theo dõi đơn hàng
                     </a>
                 </div>
             </div>
@@ -416,12 +395,13 @@
                     if (statusEl && data.order_status_label) {
                         statusEl.textContent = data.order_status_label;
                     }
+                    var descEl = document.getElementById('successOrderStatusDesc');
+                    if (descEl && data.order_status_desc) {
+                        descEl.textContent = data.order_status_desc;
+                    }
                 }
 
-                var subtitle = document.getElementById('pageHeaderSubtitle');
-                if (subtitle) {
-                    subtitle.textContent = 'Giao dịch của quý khách đã được hệ thống xác nhận thành công.';
-                }
+                document.getElementById('pageHeaderBlock')?.remove();
 
                 var qrImg = document.getElementById('vietqrImage');
                 if (qrImg) qrImg.removeAttribute('src');

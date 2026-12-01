@@ -251,6 +251,115 @@ class Order extends Model
     }
 
     /**
+     * Tổng hợp nhãn & mô tả trạng thái xử lý đơn hàng thực tế cho giao diện khách hàng
+     * (tách bạch rõ với trạng thái thanh toán, đồng bộ giữa trang thanh toán VietQR, Chi tiết đơn và POS)
+     */
+    public function getCustomerStatusSummaryAttribute(): array
+    {
+        $orderStatus = (int) $this->status;
+        $isPaid = $this->isPaid();
+        $isPrepaid = $this->isPrepaidOnlinePayment();
+
+        if ($orderStatus === \App\Enums\OrderStatus::CANCELLED) {
+            return [
+                'label' => 'Đã hủy',
+                'desc' => 'Đơn hàng đã được hủy.',
+            ];
+        }
+
+        if ($this->isDineIn()) {
+            return match ($orderStatus) {
+                \App\Enums\OrderStatus::PENDING => [
+                    'label' => 'Chờ xác nhận',
+                    'desc' => 'Yêu cầu gọi món tại bàn đang chờ nhân viên tiếp nhận.',
+                ],
+                \App\Enums\OrderStatus::PROCESSING => [
+                    'label' => 'Đang phục vụ tại bàn',
+                    'desc' => 'Bếp đang chế biến món ăn và nhân viên phục vụ tại bàn.',
+                ],
+                default => [
+                    'label' => 'Hoàn tất dùng bữa',
+                    'desc' => 'Đơn hàng dùng bữa tại bàn đã hoàn tất.',
+                ],
+            };
+        }
+
+        if ($this->isTakeaway() || $this->isPos()) {
+            if ($isPrepaid && !$isPaid && $orderStatus === \App\Enums\OrderStatus::PENDING) {
+                return [
+                    'label' => 'Chờ thanh toán',
+                    'desc' => 'Vui lòng hoàn tất thanh toán để nhà hàng tiếp nhận và chuẩn bị món.',
+                ];
+            }
+
+            return match ($orderStatus) {
+                \App\Enums\OrderStatus::COMPLETED => [
+                    'label' => 'Đã hoàn tất',
+                    'desc' => 'Đơn hàng đã được bàn giao hoàn tất cho quý khách.',
+                ],
+                \App\Enums\OrderStatus::PROCESSING => [
+                    'label' => 'Đang chuẩn bị món',
+                    'desc' => 'Nhà bếp đang chuẩn bị món ăn để bàn giao cho quý khách.',
+                ],
+                default => [
+                    'label' => 'Chờ xác nhận',
+                    'desc' => 'Nhà hàng đã tiếp nhận đơn hàng và đang xác nhận với nhà bếp.',
+                ],
+            };
+        }
+
+        // Giao hàng tận nơi (Delivery)
+        if ($isPrepaid && !$isPaid && $orderStatus === \App\Enums\OrderStatus::PENDING && $this->payment_status !== self::PAYMENT_REFUNDED) {
+            return [
+                'label' => 'Chờ thanh toán',
+                'desc' => 'Vui lòng hoàn tất thanh toán để nhà hàng xác nhận và chuẩn bị đơn hàng.',
+            ];
+        }
+
+        $delivStatus = $this->delivery_status ?? self::DELIVERY_WAITING;
+
+        if ($delivStatus === self::DELIVERY_FAILED) {
+            return [
+                'label' => 'Giao hàng thất bại',
+                'desc' => $this->delivery_note ?: 'Nhân viên giao hàng không liên lạc được với người nhận.',
+            ];
+        }
+
+        if ($orderStatus === \App\Enums\OrderStatus::COMPLETED || $delivStatus === self::DELIVERY_DELIVERED) {
+            return [
+                'label' => 'Giao hàng thành công',
+                'desc' => 'Đơn hàng đã được giao thành công. Chúc quý khách ngon miệng!',
+            ];
+        }
+
+        if ($delivStatus === self::DELIVERY_DELIVERING) {
+            return [
+                'label' => 'Đang giao hàng',
+                'desc' => 'Nhân viên giao hàng đang trên đường giao đơn hàng đến bạn.',
+            ];
+        }
+
+        if ($delivStatus === self::DELIVERY_PICKED_UP) {
+            return [
+                'label' => 'Đã nhận hàng',
+                'desc' => 'Nhân viên giao hàng đã tiếp nhận món từ nhà hàng.',
+            ];
+        }
+
+        if ($orderStatus === \App\Enums\OrderStatus::PROCESSING) {
+            return [
+                'label' => 'Đang chuẩn bị món',
+                'desc' => 'Nhà hàng đã xác nhận và đầu bếp đang chế biến món ăn.',
+            ];
+        }
+
+        return [
+            'label' => 'Chờ xác nhận',
+            'desc' => 'Nhà hàng đã tiếp nhận đơn hàng và đang xác nhận với nhà bếp.',
+        ];
+    }
+
+    /**
      * Nhãn tiến trình giao hàng thân thiện với khách hàng (không dùng thuật ngữ "Shipper")
      */
     public function getCustomerDeliveryStatusLabelAttribute(): string

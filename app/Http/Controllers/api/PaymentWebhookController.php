@@ -509,34 +509,9 @@ class PaymentWebhookController extends Controller
 
         $isPaid = $order->isPaid();
         $orderStatus = (int)$order->status;
-
-        if ($orderStatus === \App\Enums\OrderStatus::CANCELLED) {
-            $orderStatusLabel = 'Đã hủy';
-        } elseif ($order->isDineIn()) {
-            $orderStatusLabel = match ($orderStatus) {
-                \App\Enums\OrderStatus::PENDING => 'Chờ xác nhận',
-                \App\Enums\OrderStatus::PROCESSING => $isPaid ? 'Đã thanh toán' : 'Đang phục vụ tại bàn',
-                default => 'Hoàn tất dùng bữa',
-            };
-        } elseif ($order->isTakeaway() || $order->isPos()) {
-            $orderStatusLabel = match ($orderStatus) {
-                \App\Enums\OrderStatus::COMPLETED => 'Đã hoàn tất',
-                \App\Enums\OrderStatus::PROCESSING => 'Nhà hàng đang chuẩn bị món',
-                default => $isPaid ? 'Chờ nhà hàng xác nhận' : 'Chờ thanh toán',
-            };
-        } else {
-            $orderStatusLabel = match ($order->delivery_status) {
-                Order::DELIVERY_PICKED_UP => 'Đã nhận hàng',
-                Order::DELIVERY_DELIVERING => 'Đang giao hàng',
-                Order::DELIVERY_DELIVERED => 'Giao hàng thành công',
-                Order::DELIVERY_FAILED => 'Giao hàng thất bại',
-                default => $orderStatus === \App\Enums\OrderStatus::COMPLETED
-                    ? 'Giao hàng thành công'
-                    : ($orderStatus === \App\Enums\OrderStatus::PROCESSING
-                        ? 'Chờ nhà hàng xác nhận & chuẩn bị món'
-                        : ($isPaid ? 'Chờ nhà hàng xác nhận' : 'Chờ thanh toán')),
-            };
-        }
+        $statusSummary = $order->customer_status_summary;
+        $orderStatusLabel = $statusSummary['label'];
+        $orderStatusDesc = $statusSummary['desc'];
 
         $remainingSeconds = $isPaid ? 0 : $this->vietQRService->getRemainingSeconds((int)$order->id);
         $paidAtFormatted = $order->paid_at
@@ -550,6 +525,7 @@ class PaymentWebhookController extends Controller
             'table_name' => $order->table ? $order->table->name : null,
             'status' => $orderStatus,
             'order_status_label' => $orderStatusLabel,
+            'order_status_desc' => $orderStatusDesc,
             'delivery_status' => $order->delivery_status,
             'channel' => $order->channel,
             'payment_status' => $order->payment_status,

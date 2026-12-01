@@ -255,15 +255,27 @@ class VietQrPayViewTest extends TestCase
 
         $resSuccess = $this->actingAs($customer)->get(route('site.vietqr.pay', $order->id));
         $resSuccess->assertStatus(200);
-        $resSuccess->assertSee('Thanh toán thành công!');
+        $resSuccess->assertSee('Thanh toán thành công');
         $resSuccess->assertSee('Thông tin giao dịch');
         $resSuccess->assertSee('Thông tin đơn hàng');
         $resSuccess->assertSee('Đã thanh toán');
-        $resSuccess->assertSee('THEO DÕI ĐƠN HÀNG');
+        $resSuccess->assertSee('Trạng thái xử lý đơn hàng');
+        $resSuccess->assertSee('Đang chuẩn bị món');
+        $resSuccess->assertSee('Theo dõi đơn hàng');
         $resSuccess->assertSee('Về trang chủ');
+        $resSuccess->assertDontSee('THEO DÕI ĐƠN HÀNG');
+        $resSuccess->assertDontSee('Chờ nhà hàng xác nhận & chuẩn bị món');
+        $resSuccess->assertDontSee('Giao dịch của quý khách đã được hệ thống xác nhận thành công.');
         $resSuccess->assertDontSee('id="vietqrImage"', false);
         $resSuccess->assertDontSee('id="vietqrCountdown"', false);
         $resSuccess->assertDontSee('Quét mã thanh toán');
+
+        // 5. Khi đơn tiến triển sang Đang giao hàng -> tải lại trang VietQR cũng phải đồng bộ đúng trạng thái thực tế
+        $order->delivery_status = Order::DELIVERY_DELIVERING;
+        $order->save();
+        $resDelivering = $this->actingAs($customer)->get(route('site.vietqr.pay', $order->id));
+        $resDelivering->assertStatus(200);
+        $resDelivering->assertSee('Đang giao hàng');
     }
 
     public function test_cancelled_order_cannot_open_vietqr_or_resurrect_via_webhook(): void

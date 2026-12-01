@@ -247,9 +247,9 @@ class OrderDetailViewTest extends TestCase
         // Visiting continue-payment on an already-paid VietQR order shows Success confirmation (no QR/countdown)
         $payRes = $this->actingAs($customer)->get(route('site.vietqr.pay', $paidPendingOrder->id));
         $payRes->assertStatus(200);
-        $payRes->assertSee('Thanh toán thành công!');
+        $payRes->assertSee('Thanh toán thành công');
         $payRes->assertSee('Đã thanh toán');
-        $payRes->assertSee('THEO DÕI ĐƠN HÀNG');
+        $payRes->assertSee('Theo dõi đơn hàng');
         $payRes->assertDontSee('id="vietqrImage"', false);
         $payRes->assertDontSee('id="vietqrCountdown"', false);
     }
