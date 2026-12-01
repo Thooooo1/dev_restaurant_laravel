@@ -1012,6 +1012,24 @@ class CartController extends Controller
             abort(403, 'Bạn không có quyền truy cập mã thanh toán của hóa đơn này.');
         }
 
+        if ((int)$order->status === \App\Enums\OrderStatus::CANCELLED) {
+            if ($isOwner) {
+                return redirect()->route('site.orders.detail', $order->id)
+                    ->with('error', 'Đơn hàng đã bị hủy, không thể tiếp tục thanh toán.');
+            }
+            return redirect()->route('site.cart')
+                ->with('error', 'Đơn hàng đã bị hủy, không thể tiếp tục thanh toán.');
+        }
+
+        if ($order->isPaid() || $order->payment_status === Order::PAYMENT_PAID) {
+            if ($isOwner) {
+                return redirect()->route('site.orders.detail', $order->id)
+                    ->with('success', 'Đơn hàng này đã được thanh toán thành công.');
+            }
+            return redirect()->route('site.thanks')
+                ->with('success', 'Đơn hàng này đã được thanh toán thành công.');
+        }
+
         $memo = 'DH' . $order->id;
         $qrUrl = $vietQRService->generateQrUrl($order->total_price, $memo);
         $bankInfo = $vietQRService->getBankInfo();

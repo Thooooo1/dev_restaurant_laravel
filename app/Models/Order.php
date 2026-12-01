@@ -242,6 +242,33 @@ class Order extends Model
     }
 
     /**
+     * Kiểm tra đơn hàng có dùng phương thức thanh toán trực tuyến trả trước (VietQR) hay không
+     */
+    public function isPrepaidOnlinePayment(): bool
+    {
+        $info = \App\Enums\PaymentMethod::getInfo($this->payment_method);
+        return ($info['code'] ?? '') === 'vietqr';
+    }
+
+    /**
+     * Nhãn tiến trình giao hàng thân thiện với khách hàng (không dùng thuật ngữ "Shipper")
+     */
+    public function getCustomerDeliveryStatusLabelAttribute(): string
+    {
+        if ($this->isPrepaidOnlinePayment() && !$this->isPaid() && (int)$this->status === \App\Enums\OrderStatus::PENDING) {
+            return 'Chờ thanh toán';
+        }
+
+        return match ($this->delivery_status) {
+            self::DELIVERY_PICKED_UP => 'Đã nhận hàng',
+            self::DELIVERY_DELIVERING => 'Đang giao hàng',
+            self::DELIVERY_DELIVERED => 'Giao hàng thành công',
+            self::DELIVERY_FAILED => 'Giao hàng thất bại',
+            default => (int)$this->status === \App\Enums\OrderStatus::PROCESSING ? 'Đang chuẩn bị món' : 'Chờ xác nhận',
+        };
+    }
+
+    /**
      * Bàn giao món cho khách mang về (Takeaway Handover)
      * Tại thời điểm này đơn mới chuyển COMPLETED và chính thức ghi nhận doanh thu (Accrual Fulfillment)
      */
@@ -640,6 +667,16 @@ class Order extends Model
         $currentStatus = $this->delivery_status ?: self::DELIVERY_WAITING;
         if (!isset(self::$validDeliveryTransitions[$currentStatus]) || !in_array($deliveryStatus, self::$validDeliveryTransitions[$currentStatus])) {
             throw new \DomainException("Không thể chuyển tiến trình giao hàng từ '{$currentStatus}' sang '{$deliveryStatus}'.");
+        }
+
+        // 3.5. Chính sách thanh toán trước đối với đơn giao hàng VietQR: Chưa thanh toán thì chưa được giao món/vận chuyển
+        if (
+            $this->isDelivery()
+            && $this->isPrepaidOnlinePayment()
+            && !$this->isPaid()
+            && in_array($deliveryStatus, [self::DELIVERY_PICKED_UP, self::DELIVERY_DELIVERING, self::DELIVERY_DELIVERED], true)
+        ) {
+            throw new \DomainException('Đơn hàng chuyển khoản VietQR chưa hoàn tất thanh toán, chưa thể nhận hàng hoặc vận chuyển.');
         }
 
         // 4. Quy trinh xu ly giao hang that bai (failed)

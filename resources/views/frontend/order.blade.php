@@ -62,13 +62,20 @@
                             <div class="space-y-5">
                                 @foreach ($orders as $order)
                                     @php
-                                        $statusConfig = match((int)$order->status) {
-                                            0 => ['label' => 'Đang chờ xử lý', 'bg' => 'bg-amber-50', 'text' => 'text-amber-700', 'border' => 'border-amber-200', 'step' => 1, 'desc' => 'Nhà hàng đã tiếp nhận đơn và đang chuẩn bị nguyên liệu.'],
-                                            1 => ['label' => 'Đã xác nhận & Chế biến', 'bg' => 'bg-orange-50', 'text' => 'text-orange-700', 'border' => 'border-orange-200', 'step' => 2, 'desc' => 'Đầu bếp đang nấu món nóng hổi để phục vụ.'],
-                                            2 => ['label' => 'Đã giao thành công', 'bg' => 'bg-emerald-50', 'text' => 'text-emerald-700', 'border' => 'border-emerald-200', 'step' => 3, 'desc' => 'Đơn hàng đã hoàn tất. Chúc bạn ngon miệng!'],
-                                            default => ['label' => 'Đã hủy', 'bg' => 'bg-rose-50', 'text' => 'text-rose-700', 'border' => 'border-rose-200', 'step' => 0, 'desc' => 'Đơn hàng này đã được hủy theo yêu cầu.'],
-                                        };
-                                        $orderTotal = $order->orderDetails ? $order->orderDetails->sum('amount') : 0;
+                                        $isOrderUnpaidVietQr = !$order->isDineIn()
+                                            && $order->isPrepaidOnlinePayment()
+                                            && !$order->isPaid()
+                                            && (int)$order->status === 0;
+                                        $statusConfig = $isOrderUnpaidVietQr
+                                            ? ['label' => 'Chờ thanh toán', 'bg' => 'bg-amber-50', 'text' => 'text-[#C25E00]', 'border' => 'border-amber-200', 'step' => 0, 'desc' => 'Vui lòng hoàn tất thanh toán VietQR để nhà hàng tiếp nhận và chuẩn bị món.']
+                                            : match((int)$order->status) {
+                                                0 => ['label' => 'Chờ xác nhận', 'bg' => 'bg-amber-50', 'text' => 'text-amber-700', 'border' => 'border-amber-200', 'step' => 1, 'desc' => 'Nhà hàng đã tiếp nhận đơn và đang xác nhận chuẩn bị món.'],
+                                                1 => ['label' => $order->isDineIn() ? 'Đang phục vụ' : ($order->customer_delivery_status_label ?? 'Đang chuẩn bị món'), 'bg' => 'bg-orange-50', 'text' => 'text-orange-700', 'border' => 'border-orange-200', 'step' => 2, 'desc' => $order->isDineIn() ? 'Bếp đang chế biến món ăn phục vụ tại bàn.' : 'Nhà hàng đang chuẩn bị và giao đơn hàng đến bạn.'],
+                                                2 => ['label' => $order->isDineIn() ? 'Hoàn tất dùng bữa' : 'Giao hàng thành công', 'bg' => 'bg-emerald-50', 'text' => 'text-emerald-700', 'border' => 'border-emerald-200', 'step' => 3, 'desc' => 'Đơn hàng đã hoàn tất. Chúc bạn ngon miệng!'],
+                                                default => ['label' => 'Đã hủy', 'bg' => 'bg-rose-50', 'text' => 'text-rose-700', 'border' => 'border-rose-200', 'step' => 0, 'desc' => 'Đơn hàng này đã được hủy theo yêu cầu.'],
+                                            };
+                                        $itemsTotal = $order->orderDetails ? $order->orderDetails->sum('amount') : 0;
+                                        $orderTotal = (int)($order->total_price > 0 ? $order->total_price : $itemsTotal);
                                     @endphp
 
                                     <div class="bg-white rounded-none sm:rounded-sm border border-stone-200/90 shadow-xs overflow-hidden">
@@ -155,6 +162,12 @@
                                             </div>
 
                                             <div class="flex items-center gap-2.5">
+                                                @if ($isOrderUnpaidVietQr)
+                                                    <a href="{{ route('site.vietqr.pay', $order->id) }}"
+                                                       class="px-4 py-2.5 rounded-none sm:rounded-sm bg-[#C25E00] hover:bg-[#A34E00] text-white text-xs font-bold uppercase tracking-wider transition-colors shadow-2xs">
+                                                        Thanh toán ngay
+                                                    </a>
+                                                @endif
                                                 @if ($order->status == 2 || $order->status == 3)
                                                     <form action="{{ route('site.orders.reorder', $order->id) }}" method="POST" class="inline">
                                                         @csrf

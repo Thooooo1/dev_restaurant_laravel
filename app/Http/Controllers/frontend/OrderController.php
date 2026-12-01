@@ -45,14 +45,16 @@ class OrderController extends Controller
             return redirect()->route('site.login')->with('error', 'Bạn cần đăng nhập để xem chi tiết đơn hàng.');
         }
 
-        $order = Order::with('orderDetails')->where('id', $id)->where('user_id', $userId)->first();
-        // $order = Order::with('orderDetails')->where('id', $id)->where('user_id', $userId)->first();
+        $order = Order::with(['orderDetails.product', 'table.floor', 'user'])
+            ->where('id', $id)
+            ->where('user_id', $userId)
+            ->first();
 
         if (!$order) {
             return redirect()->route('site.orders')->with('error', 'Đơn hàng không tồn tại.');
         }
 
-        $orderDetails = Orderdetail::where('order_id', $id)->get();
+        $orderDetails = $order->orderDetails;
 
         return view('frontend.orderdetail', compact('order', 'orderDetails'));
     }
@@ -75,8 +77,25 @@ class OrderController extends Controller
                 return redirect()->route('site.orders')->with('error', 'Đơn hàng không tồn tại.');
             }
 
-            if ((int)$order->status !== 0) {
-                return redirect()->route('site.orders.detail', $id)->with('error', 'Đơn hàng không thể hủy vì đã được xử lý hoặc đã bị hủy trước đó.');
+            if ((int)$order->status !== \App\Enums\OrderStatus::PENDING) {
+                $msg = 'Đơn hàng không thể hủy vì đã được xử lý hoặc đã bị hủy trước đó.';
+                return ($request->expectsJson() || $request->ajax())
+                    ? response()->json(['success' => false, 'message' => $msg], 422)
+                    : redirect()->route('site.orders.detail', $id)->with('error', $msg);
+            }
+
+            if ($order->isPaid() || $order->payment_status === Order::PAYMENT_PAID) {
+                $msg = 'Đơn hàng đã thanh toán không thể hủy trực tiếp. Vui lòng liên hệ nhà hàng để được hỗ trợ hủy đơn và hoàn tiền.';
+                return ($request->expectsJson() || $request->ajax())
+                    ? response()->json(['success' => false, 'message' => $msg], 422)
+                    : redirect()->route('site.orders.detail', $id)->with('error', $msg);
+            }
+
+            if ($order->isDelivery() && in_array($order->delivery_status, [Order::DELIVERY_PICKED_UP, Order::DELIVERY_DELIVERING, Order::DELIVERY_DELIVERED], true)) {
+                $msg = 'Đơn hàng đang trong quá trình giao nhận nên không thể tự hủy.';
+                return ($request->expectsJson() || $request->ajax())
+                    ? response()->json(['success' => false, 'message' => $msg], 422)
+                    : redirect()->route('site.orders.detail', $id)->with('error', $msg);
             }
 
             $reasons = $request->input('reasons', []);

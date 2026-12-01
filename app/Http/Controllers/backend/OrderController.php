@@ -80,6 +80,16 @@ class OrderController extends Controller
                     throw new \DomainException('Đơn hàng đã hoàn thành phục vụ không thể chuyển đổi trạng thái.');
                 }
 
+                // Chính sách thanh toán trước: Đơn giao hàng VietQR chưa thanh toán chưa được chuyển sang chế biến hoặc hoàn tất
+                if (
+                    $order->isDelivery()
+                    && $order->isPrepaidOnlinePayment()
+                    && !$order->isPaid()
+                    && in_array($toStatus, [\App\Enums\OrderStatus::PROCESSING, \App\Enums\OrderStatus::COMPLETED], true)
+                ) {
+                    throw new \DomainException('Đơn hàng chuyển khoản VietQR chưa hoàn tất thanh toán, chưa thể xác nhận chế biến hoặc hoàn tất.');
+                }
+
                 if ($toStatus === \App\Enums\OrderStatus::CANCELLED) {
                     // Chống hủy lặp lại (Idempotent): nếu đơn đã bị hủy trước đó thì không xử lý hoàn tiền hoặc hoàn kho lần 2
                     if ($fromStatus !== \App\Enums\OrderStatus::CANCELLED) {

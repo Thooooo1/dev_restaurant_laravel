@@ -93,7 +93,7 @@
                             Thời gian hiệu lực của mã thanh toán đã kết thúc. Vui lòng tạo lại mã mới để tiếp tục thanh toán.
                         </p>
                         <button type="button"
-                                onclick="window.location.reload()"
+                                onclick="window.regenerateVietQrSession()"
                                 class="mt-5 px-5 py-2.5 bg-[#C25E00] hover:bg-[#A34E00] text-white text-xs font-bold uppercase tracking-wider rounded-none sm:rounded-sm transition-colors cursor-pointer">
                             Tạo lại mã QR
                         </button>
@@ -224,6 +224,24 @@
                 document.getElementById('qrSuccessState')?.classList.add('hidden');
                 document.getElementById('qrExpiredState')?.classList.remove('hidden');
             }
+
+            window.regenerateVietQrSession = function () {
+                fetch(checkStatusUrl + '?_t=' + Date.now(), {
+                    headers: { 'Accept': 'application/json' },
+                    cache: 'no-store'
+                })
+                    .then(function (res) { return res.json(); })
+                    .then(function (data) {
+                        if (data && data.success && data.is_paid) {
+                            showSuccessState();
+                        } else {
+                            window.location.reload();
+                        }
+                    })
+                    .catch(function () {
+                        window.location.reload();
+                    });
+            };
 
             if (isCompleted) {
                 showSuccessState();

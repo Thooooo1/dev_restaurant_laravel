@@ -508,6 +508,7 @@ class PaymentWebhookController extends Controller
             'table_id' => $order->table_id,
             'table_name' => $order->table ? $order->table->name : null,
             'status' => (int)$order->status,
+            'delivery_status' => $order->delivery_status,
             'channel' => $order->channel,
             'payment_status' => $order->payment_status,
             'payment_status_label' => $order->payment_status_label,
