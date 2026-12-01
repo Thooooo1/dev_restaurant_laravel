@@ -94,7 +94,7 @@
                     onclick="setDiningModeLive('dine_in')" 
                     class="py-2 px-2 rounded-none sm:rounded-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer {{ $isTableOrder ? 'bg-[#F47716] text-white shadow-2xs' : 'text-stone-600 hover:text-stone-900' }}">
                 <span>Tại quán</span>
-                <span class="text-[9.5px] bg-white/25 text-white px-1.5 py-0.5 rounded-none font-bold leading-tight">-10%</span>
+                <span id="diningModeDiscountBadge" class="text-[10px] px-1.5 py-0.5 rounded-sm font-bold leading-tight {{ $isTableOrder ? 'bg-white/25 text-white' : 'bg-emerald-600 text-white' }}">-10%</span>
             </button>
             <button type="button" 
                     id="diningModeDeliveryBtn"
@@ -893,12 +893,15 @@
         const mBtnDelivery = document.getElementById('mobileDiningModeDeliveryBtn');
 
         if (btnDineIn && btnDelivery) {
+            const discountBadge = document.getElementById('diningModeDiscountBadge');
             if (isTable) {
-                btnDineIn.className = 'py-1.5 px-1.5 rounded-lg flex items-center justify-center gap-1 transition-all cursor-pointer bg-[#F47716] text-white shadow-xs';
-                btnDelivery.className = 'py-1.5 px-1.5 rounded-lg flex items-center justify-center gap-1 transition-all cursor-pointer text-stone-600 hover:text-stone-900';
+                btnDineIn.className = 'py-2 px-2 rounded-none sm:rounded-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer bg-[#F47716] text-white shadow-2xs';
+                btnDelivery.className = 'py-2 px-2 rounded-none sm:rounded-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer text-stone-600 hover:text-stone-900';
+                if (discountBadge) discountBadge.className = 'text-[10px] px-1.5 py-0.5 rounded-sm font-bold leading-tight bg-white/25 text-white';
             } else {
-                btnDineIn.className = 'py-1.5 px-1.5 rounded-lg flex items-center justify-center gap-1 transition-all cursor-pointer text-stone-600 hover:text-stone-900';
-                btnDelivery.className = 'py-1.5 px-1.5 rounded-lg flex items-center justify-center gap-1 transition-all cursor-pointer bg-[#F47716] text-white shadow-xs';
+                btnDineIn.className = 'py-2 px-2 rounded-none sm:rounded-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer text-stone-600 hover:text-stone-900';
+                btnDelivery.className = 'py-2 px-2 rounded-none sm:rounded-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer bg-[#F47716] text-white shadow-2xs';
+                if (discountBadge) discountBadge.className = 'text-[10px] px-1.5 py-0.5 rounded-sm font-bold leading-tight bg-emerald-600 text-white';
             }
         }
         if (mBtnDineIn && mBtnDelivery) {
