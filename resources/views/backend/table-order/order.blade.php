@@ -958,5 +958,32 @@
                 }
             });
         }
+
+        // Tự động đồng bộ khi khách gọi thêm món từ mã QR mà nhân viên không cần F5
+        (function () {
+            const syncUrl = '{{ route("admin.table-order.getOrderDetails", $table->id) }}';
+            const initialOrderSig = @json($order->id . ':' . $orderDetails->count() . ':' . (int)$orderDetails->sum('qty') . ':' . (int)$order->total_price);
+            let isSyncReloading = false;
+
+            setInterval(function () {
+                if (isSyncReloading || document.visibilityState !== 'visible') return;
+                const activeTag = document.activeElement ? document.activeElement.tagName : '';
+                if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+
+                fetch(syncUrl, { headers: { 'Accept': 'application/json' } })
+                    .then(res => res.ok ? res.json() : null)
+                    .then(data => {
+                        if (!data || !data.success || !data.order) return;
+                        const details = Array.isArray(data.order_details) ? data.order_details : [];
+                        const totalQty = details.reduce((sum, d) => sum + (parseInt(d.qty, 10) || 0), 0);
+                        const nextSig = `${data.order.id}:${details.length}:${totalQty}:${Math.round(parseFloat(data.order.total_price) || 0)}`;
+                        if (nextSig !== initialOrderSig) {
+                            isSyncReloading = true;
+                            window.location.reload();
+                        }
+                    })
+                    .catch(() => {});
+            }, 5000);
+        })();
     </script>
 </x-layout-backend>

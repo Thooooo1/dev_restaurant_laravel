@@ -219,4 +219,103 @@ class CartViewSyncTest extends TestCase
                 'total' => 225000,
             ]);
     }
+
+    public function test_verified_qr_table_restores_when_switching_delivery_then_back_to_dine_in_and_sends_kitchen_items(): void
+    {
+        $customer = $this->createCustomer();
+
+        $floor = \App\Models\Floor::firstOrCreate(['id' => 93], [
+            'name' => 'Tầng Hầm Test',
+            'status' => 1,
+        ]);
+
+        $table = \App\Models\Table::create([
+            'floor_id' => $floor->id,
+            'name' => 'Bàn 18 Test',
+            'status' => 1,
+            'seats' => 6,
+        ]);
+
+        $existingOrder = \App\Models\Order::create([
+            'user_id' => 1,
+            'table_id' => $table->id,
+            'name' => 'Văn B',
+            'address' => 'Tại bàn',
+            'phone' => '0981111111',
+            'total_price' => 0,
+            'status' => 1,
+            'created_by' => 1,
+        ]);
+
+        $product = Product::findOrFail(1);
+        $product->update([
+            'price_buy' => 200000,
+            'price_sale' => 200000,
+            'status' => 1,
+            'qty' => 20,
+        ]);
+
+        // 1. Khách quét QR vào bàn 18 đang mở sẵn đơn #existingOrder
+        $this->actingAs($customer)
+            ->get(route('site.table.scan', ['id' => $table->id, 'token' => $table->getQrToken()]))
+            ->assertStatus(200);
+
+        $table->refresh();
+
+        // 2. Khách thêm món vào giỏ, bấm nhầm sang Giao tận nơi rồi quay lại Ăn tại quán
+        $this->actingAs($customer)
+            ->postJson(route('site.cart.addAjax', $product->id), [
+                'qty' => 2,
+            ])
+            ->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'count' => 2,
+            ]);
+
+        $this->actingAs($customer)
+            ->postJson(route('site.cart.switchDiningMode'), ['mode' => 'delivery'])
+            ->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'dining_mode' => 'delivery',
+                'table_id' => null,
+            ]);
+
+        $restoreRes = $this->actingAs($customer)
+            ->postJson(route('site.cart.switchDiningMode'), ['mode' => 'dine_in']);
+        $restoreRes->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'dining_mode' => 'dine_in',
+                'is_table_order' => true,
+                'table_id' => $table->id,
+                'table_name' => $table->name,
+            ]);
+
+        // 3. Khách bấm XÁC NHẬN GỌI MÓN -> món được cộng thẳng vào đơn đang mở của Bàn 18
+        $sendRes = $this->actingAs($customer)
+            ->postJson(route('site.cart.sendKitchenAjax'));
+        $sendRes->assertStatus(200)->assertJson(['success' => true]);
+
+        $this->assertDatabaseHas('orderdetail', [
+            'order_id' => $existingOrder->id,
+            'product_id' => $product->id,
+            'qty' => 2,
+        ]);
+
+        // 4. Khách khác chưa quét QR không được phép tự chọn bàn đang có đơn mở
+        $otherCustomer = $this->createCustomer();
+        $otherGuestSession = $this->actingAs($otherCustomer)->withSession([
+            'dining_mode' => 'delivery',
+            'table_id' => null,
+            'table_order_id' => null,
+            'table_verified_' . $table->id => false,
+            'table_visit_token_' . $table->id => null,
+        ])->postJson(route('site.cart.switchDiningMode'), [
+            'mode' => 'dine_in',
+            'table_id' => $table->id,
+        ]);
+        $otherGuestSession->assertStatus(422);
+    }
 }

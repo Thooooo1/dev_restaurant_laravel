@@ -37,6 +37,8 @@ class TableOrderController extends Controller
             session([
                 'table_id' => $id,
                 'table_name' => $table->name,
+                'table_floor_name' => $table->floor ? $table->floor->name : '',
+                'last_verified_table_id' => $id,
                 'is_table_order' => true,
                 'dining_mode' => 'dine_in',
             ]);
@@ -96,6 +98,7 @@ class TableOrderController extends Controller
         session([
             'table_id' => $id,
             'table_name' => $table->name,
+            'last_verified_table_id' => $id,
             'is_table_order' => true,
             'dining_mode' => 'dine_in',
         ]);

@@ -352,32 +352,67 @@ class CartController extends Controller
                     return response()->json(['success' => false, 'message' => "Bàn {$table->name} hiện đang tạm khóa hoặc bảo trì. Vui lòng chọn bàn khác!"], 422);
                 }
 
-                // Kiểm tra xem bàn có đang bị khách khác sử dụng không
+                // Kiểm tra xem bàn có đang bị khách khác sử dụng không (trừ trường hợp chính khách đã quét QR bàn này)
                 $currentTableId = session('table_id');
                 $currentOrderId = session('table_order_id');
                 $activeOrder = $table->orders->first();
+                $isVerifiedCurrentGuest = \App\Services\TableAccessService::authorizeTableAccess($table);
 
-                if ($activeOrder && $table->id != $currentTableId && $activeOrder->id != $currentOrderId) {
+                if ($activeOrder && $table->id != $currentTableId && $activeOrder->id != $currentOrderId && !$isVerifiedCurrentGuest) {
                     return response()->json([
                         'success' => false, 
                         'message' => "Bàn {$table->name} hiện đang có khách ngồi dùng bữa. Quý khách vui lòng chọn một bàn trống khác!"
                     ], 422);
                 }
 
-                session([
+                $sessionData = [
                     'table_id' => $table->id,
                     'table_name' => $table->name,
                     'table_floor_name' => $table->floor ? $table->floor->name : '',
                     'dining_mode' => 'dine_in',
                     'is_table_order' => true,
-                ]);
+                ];
+                if ($isVerifiedCurrentGuest) {
+                    $sessionData['last_verified_table_id'] = $table->id;
+                    if ($activeOrder) {
+                        $sessionData['table_order_id'] = $activeOrder->id;
+                    }
+                }
+                session($sessionData);
             } else {
-                session([
-                    'dining_mode' => 'dine_in',
-                    'is_table_order' => true,
-                ]);
+                $restoreTableId = session('table_id') ?: session('last_verified_table_id');
+                $restored = false;
+                if ($restoreTableId) {
+                    $restoreTable = Table::with(['floor', 'orders' => function ($q) {
+                        $q->whereIn('status', [0, 1])->whereNull('deleted_at');
+                    }])->find($restoreTableId);
+
+                    if ($restoreTable && $restoreTable->status != 2 && \App\Services\TableAccessService::authorizeTableAccess($restoreTable)) {
+                        $restoredOrder = $restoreTable->orders->first();
+                        session([
+                            'table_id' => $restoreTable->id,
+                            'table_name' => $restoreTable->name,
+                            'table_floor_name' => $restoreTable->floor ? $restoreTable->floor->name : '',
+                            'table_order_id' => $restoredOrder ? $restoredOrder->id : null,
+                            'last_verified_table_id' => $restoreTable->id,
+                            'dining_mode' => 'dine_in',
+                            'is_table_order' => true,
+                        ]);
+                        $restored = true;
+                    }
+                }
+
+                if (!$restored) {
+                    session([
+                        'dining_mode' => 'dine_in',
+                        'is_table_order' => true,
+                    ]);
+                }
             }
         } else {
+            if (session('table_id')) {
+                session(['last_verified_table_id' => session('table_id')]);
+            }
             session([
                 'dining_mode' => 'delivery',
                 'is_table_order' => false,

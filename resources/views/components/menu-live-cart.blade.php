@@ -341,7 +341,7 @@
             <span class="text-stone-700 font-semibold truncate">
                 <span id="mobileDrawerTableNameText">{{ $tableName ? "Đang dùng tại: {$tableName}" : "Chưa chọn số bàn" }}</span>
             </span>
-            <button type="button" onclick="openTablePickerModal()" class="text-xs text-[#C25E00] font-bold underline cursor-pointer">
+            <button type="button" id="mobileDrawerChangeTableBtn" onclick="openTablePickerModal()" class="text-xs text-[#C25E00] font-bold underline cursor-pointer">
                 {{ $tableName ? '[Đổi bàn]' : '[+ Chọn bàn]' }}
             </button>
         </div>
@@ -939,9 +939,19 @@
                 if (mTableNameText) {
                     mTableNameText.textContent = data.table_name ? `Đang dùng tại: ${data.table_name}` : 'Chưa chọn số bàn';
                 }
+                const mChangeBtn = document.getElementById('mobileDrawerChangeTableBtn');
+                if (mChangeBtn) {
+                    mChangeBtn.textContent = data.table_name ? '[Đổi bàn]' : '[+ Chọn bàn]';
+                }
             } else {
                 mobileTableBar.classList.add('hidden');
             }
+        }
+
+        // Đồng bộ trạng thái nút gọi phục vụ nổi khi chuyển đổi chế độ tại chỗ / giao hàng
+        const serviceCallWidget = document.getElementById('serviceCallFloatingWidget');
+        if (serviceCallWidget) {
+            serviceCallWidget.classList.toggle('hidden', !(isTable && !!data.table_id));
         }
 
         // Đồng bộ trạng thái số bàn sang Chuông gọi phục vụ tại bàn

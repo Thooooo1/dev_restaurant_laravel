@@ -244,6 +244,33 @@
             
             img.src = url;
         }
+
+        // Tự động đồng bộ danh sách món ăn khi khách quét QR gửi thêm món từ điện thoại
+        (function () {
+            const checkUrl = '{{ route("admin.table-order.getOrderDetails", $table->id) }}';
+            const initialSig = @json($activeOrder ? ($activeOrder->id . ':' . $activeOrder->orderDetails->count() . ':' . (int)$activeOrder->orderDetails->sum('qty') . ':' . (int)$activeOrder->total_price) : 'empty');
+            let isReloading = false;
+
+            setInterval(function () {
+                if (isReloading || document.visibilityState !== 'visible') return;
+                fetch(checkUrl, { headers: { 'Accept': 'application/json' } })
+                    .then(res => res.ok ? res.json() : null)
+                    .then(data => {
+                        if (!data) return;
+                        let currentSig = 'empty';
+                        if (data.success && data.order) {
+                            const details = Array.isArray(data.order_details) ? data.order_details : [];
+                            const totalQty = details.reduce((sum, d) => sum + (parseInt(d.qty, 10) || 0), 0);
+                            currentSig = `${data.order.id}:${details.length}:${totalQty}:${Math.round(parseFloat(data.order.total_price) || 0)}`;
+                        }
+                        if (currentSig !== initialSig) {
+                            isReloading = true;
+                            window.location.reload();
+                        }
+                    })
+                    .catch(() => {});
+            }, 5000);
+        })();
     </script>
 
     <!-- CSS In ấn -->
