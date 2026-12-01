@@ -40,4 +40,28 @@ class BookingViewTest extends TestCase
             'booking_time' => '18:30',
         ]);
     }
+
+    public function test_admin_pos_table_index_renders_cleanly_with_reserved_table_booking(): void
+    {
+        $admin = \App\Models\User::where('roles', 'admin')->where('status', 1)->firstOrFail();
+        $table = \App\Models\Table::where('status', 1)->firstOrFail();
+
+        $booking = \App\Models\Booking::create([
+            'name' => 'Khách Đặt Trước POS',
+            'email' => 'pos_booking@example.com',
+            'phone' => '0981234567',
+            'number_of_people' => 4,
+            'booking_date' => Carbon::today()->format('Y-m-d'),
+            'booking_time' => '19:00',
+            'status' => 2,
+            'table_id' => $table->id,
+        ]);
+
+        try {
+            $response = $this->actingAs($admin)->get(route('admin.table-order.index'));
+            $response->assertStatus(200);
+        } finally {
+            $booking->delete();
+        }
+    }
 }

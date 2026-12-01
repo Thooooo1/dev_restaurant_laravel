@@ -54,8 +54,7 @@ class TableOrderController extends Controller
         // Lấy danh sách đặt bàn đã xác nhận có gán bàn (từ hôm nay trở đi)
         $reservedBookings = collect();
         if (Schema::hasColumn('bookings', 'table_id')) {
-            $reservedBookings = Booking::whereNull('deleted_at')
-                ->where('status', 2)
+            $reservedBookings = Booking::where('status', 2)
                 ->whereNotNull('table_id')
                 ->whereDate('booking_date', '>=', now()->toDateString())
                 ->orderBy('booking_date', 'ASC')
