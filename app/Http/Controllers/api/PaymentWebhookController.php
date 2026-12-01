@@ -522,9 +522,8 @@ class PaymentWebhookController extends Controller
      */
     public function simulateWebhook(Request $request)
     {
-        // Tuyệt đối không cho phép chạy API giả lập thanh toán khi ở chế độ Production
-        $isProduction = config('payment.mode', 'demo') === 'production';
-        if ($isProduction) {
+        // Tuyệt đối không cho phép chạy API giả lập thanh toán khi ở chế độ Production hoặc môi trường production
+        if (config('payment.mode', 'production') !== 'demo' || app()->environment('production')) {
             return response()->json([
                 'success' => false,
                 'message' => 'Not Found: API giả lập webhook không được phép hoạt động trên môi trường Production.'
@@ -532,10 +531,26 @@ class PaymentWebhookController extends Controller
         }
 
         $orderId = $request->input('order_id');
-        $order = Order::find($orderId);
+        $order = Order::with('table')->find($orderId);
 
         if (!$order) {
             return response()->json(['success' => false, 'message' => 'Không tìm thấy đơn hàng'], 404);
+        }
+
+        $user = \Illuminate\Support\Facades\Auth::user();
+        $isStaff = $user && in_array($user->roles, ['admin', 'employee']);
+        $isOwnerUser = $user && (int)$user->id === (int)$order->user_id;
+        $isSessionOwner = session('last_order_id') == $order->id || session('table_order_id') == $order->id;
+        $isVerifiedTableSession = !empty($order->table_id)
+            && session('table_id') == $order->table_id
+            && $order->table
+            && \App\Services\TableAccessService::authorizeTableAccess($order->table, $request);
+
+        if (!$isStaff && !$isOwnerUser && !$isSessionOwner && !$isVerifiedTableSession) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Bạn không có quyền giả lập thanh toán cho đơn hàng này.'
+            ], 403);
         }
 
         $amount = (float) ($request->input('amount') ?: $order->total_price ?: 100000);

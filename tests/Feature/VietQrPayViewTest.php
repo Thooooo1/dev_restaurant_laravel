@@ -2,14 +2,22 @@
 
 namespace Tests\Feature;
 
+use App\Models\Floor;
 use App\Models\Order;
+use App\Models\Orderdetail;
+use App\Models\Product;
+use App\Models\Table;
 use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class VietQrPayViewTest extends TestCase
 {
-    public function test_vietqr_pay_renders_editorial_layout_and_state_blocks(): void
+    use DatabaseTransactions;
+
+    protected function createCustomerOrder(): array
     {
         $customer = User::create([
             'username' => 'vietqr_user_' . uniqid(),
@@ -31,6 +39,13 @@ class VietQrPayViewTest extends TestCase
             'created_by' => $customer->id,
         ]);
 
+        return [$customer, $order];
+    }
+
+    public function test_vietqr_pay_renders_editorial_layout_and_state_blocks(): void
+    {
+        [$customer, $order] = $this->createCustomerOrder();
+
         $response = $this->actingAs($customer)
             ->get(route('site.vietqr.pay', $order->id));
 
@@ -48,5 +63,152 @@ class VietQrPayViewTest extends TestCase
         $response->assertSee('id="qrExpiredState"', false);
         $response->assertSee('id="vietqrCountdown"', false);
         $response->assertDontSee('id="paymentSuccessOverlay"', false);
+    }
+
+    public function test_vietqr_pay_in_production_mode_renders_no_test_button_or_simulate_js_and_blocks_api(): void
+    {
+        Config::set('payment.mode', 'production');
+        [$customer, $order] = $this->createCustomerOrder();
+
+        $response = $this->actingAs($customer)
+            ->get(route('site.vietqr.pay', $order->id));
+
+        $response->assertStatus(200);
+        $response->assertDontSee('btnSimulatePayment', false);
+        $response->assertDontSee('Xác nhận đã thanh toán (Chế độ Test)');
+        $response->assertDontSee('triggerSimulatePayment', false);
+        $response->assertDontSee('simulate-webhook', false);
+
+        $apiResponse = $this->actingAs($customer)->postJson(route('api.payment.simulate-webhook'), [
+            'order_id' => $order->id,
+            'amount' => 1294000,
+        ]);
+        $apiResponse->assertStatus(404);
+    }
+
+    public function test_vietqr_pay_in_production_app_env_blocks_demo_simulator_even_if_payment_mode_is_demo(): void
+    {
+        Config::set('payment.mode', 'demo');
+        $originalEnv = $this->app['env'];
+        $this->app['env'] = 'production';
+
+        try {
+            [$customer, $order] = $this->createCustomerOrder();
+
+            $response = $this->actingAs($customer)
+                ->get(route('site.vietqr.pay', $order->id));
+
+            $response->assertStatus(200);
+            $response->assertDontSee('btnSimulatePayment', false);
+            $response->assertDontSee('triggerSimulatePayment', false);
+            $response->assertDontSee('simulate-webhook', false);
+
+            $apiResponse = $this->actingAs($customer)->postJson(route('api.payment.simulate-webhook'), [
+                'order_id' => $order->id,
+                'amount' => 1294000,
+            ]);
+            $apiResponse->assertStatus(404);
+        } finally {
+            $this->app['env'] = $originalEnv;
+        }
+    }
+
+    public function test_vietqr_pay_in_demo_mode_has_manual_button_only_without_auto_timer_and_enforces_owner_auth(): void
+    {
+        Config::set('payment.mode', 'demo');
+        [$customer, $order] = $this->createCustomerOrder();
+
+        $otherCustomer = User::create([
+            'username' => 'other_cust_' . uniqid(),
+            'fullname' => 'Khách Khác',
+            'password' => Hash::make('123456'),
+            'phone' => '0986666666',
+            'roles' => 'customer',
+            'status' => 1,
+        ]);
+
+        // Khách vãng lai (chưa đăng nhập, chưa có session) hoặc khách khác không được phép gọi API simulate-webhook
+        $this->postJson(route('api.payment.simulate-webhook'), [
+            'order_id' => $order->id,
+            'amount' => 1294000,
+        ])->assertStatus(403);
+
+        $this->actingAs($otherCustomer)->postJson(route('api.payment.simulate-webhook'), [
+            'order_id' => $order->id,
+            'amount' => 1294000,
+        ])->assertStatus(403);
+
+        $order->refresh();
+        $this->assertEquals(Order::PAYMENT_PENDING, $order->payment_status);
+
+        // Giao diện demo có nút Test thủ công, không có timer 3 giây tự động xác nhận
+        $viewResponse = $this->actingAs($customer)
+            ->get(route('site.vietqr.pay', $order->id));
+        $viewResponse->assertStatus(200);
+        $viewResponse->assertSee('id="btnSimulatePayment"', false);
+        $viewResponse->assertSee('window.triggerSimulatePayment', false);
+        $viewResponse->assertDontSee('if (isDemoMode)', false);
+
+        // Chính chủ đơn hàng được phép giả lập trong môi trường kiểm thử
+        $this->actingAs($customer)->postJson(route('api.payment.simulate-webhook'), [
+            'order_id' => $order->id,
+            'amount' => 1294000,
+        ])->assertStatus(200)->assertJson(['success' => true]);
+
+        $order->refresh();
+        $this->assertEquals(Order::PAYMENT_PAID, $order->payment_status);
+    }
+
+    public function test_table_payment_qr_does_not_auto_simulate_payment_after_three_seconds(): void
+    {
+        Config::set('payment.mode', 'demo');
+
+        $floor = Floor::firstOrCreate(['id' => 91], [
+            'name' => 'Tầng Test QR',
+            'status' => 1,
+        ]);
+
+        $table = Table::create([
+            'floor_id' => $floor->id,
+            'name' => 'Bàn QR Test',
+            'status' => 1,
+            'seats' => 4,
+            'visit_token' => 'visit_' . uniqid(),
+            'visit_started_at' => now(),
+        ]);
+
+        $order = Order::create([
+            'user_id' => 1,
+            'table_id' => $table->id,
+            'name' => 'Khách Bàn QR',
+            'address' => 'Tại bàn',
+            'phone' => '0985555555',
+            'total_price' => 300000,
+            'payment_status' => Order::PAYMENT_PENDING,
+            'status' => 1,
+            'created_by' => 1,
+        ]);
+
+        $product = Product::first();
+        Orderdetail::create([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'price' => 300000,
+            'qty' => 1,
+            'amount' => 300000,
+            'status' => 1,
+        ]);
+
+        $response = $this->withSession([
+            'table_id' => $table->id,
+            'table_name' => $table->name,
+            'is_table_order' => true,
+            'dining_mode' => 'dine_in',
+            'table_verified_' . $table->id => true,
+            'table_visit_token_' . $table->id => $table->visit_token,
+        ])->get(route('site.table.payment.qr', $table->id));
+
+        $response->assertStatus(200);
+        $response->assertDontSee('simulate-webhook', false);
     }
 }

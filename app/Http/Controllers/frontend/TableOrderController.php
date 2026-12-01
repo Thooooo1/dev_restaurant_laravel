@@ -38,6 +38,7 @@ class TableOrderController extends Controller
                 'table_id' => $id,
                 'table_name' => $table->name,
                 'is_table_order' => true,
+                'dining_mode' => 'dine_in',
             ]);
 
             // 2. Tìm đơn hàng đang hoạt động của bàn này (status = 0: chờ xử lý, 1: đang phục vụ)
@@ -96,6 +97,7 @@ class TableOrderController extends Controller
             'table_id' => $id,
             'table_name' => $table->name,
             'is_table_order' => true,
+            'dining_mode' => 'dine_in',
         ]);
 
         if ($isVerified) {

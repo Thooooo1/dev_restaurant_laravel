@@ -12,7 +12,7 @@ class EnsurePaymentDemoMode
      */
     public function handle(Request $request, Closure $next)
     {
-        if (config('payment.mode', 'demo') !== 'demo') {
+        if (config('payment.mode', 'production') !== 'demo' || app()->environment('production')) {
             if ($request->expectsJson() || $request->is('api/*')) {
                 return response()->json([
                     'success' => false,

@@ -54,11 +54,14 @@ class TableAccessService
         if (session()->get($sessionKey) === true) {
             // V5 Invariant: Nếu bàn đang có visit_token thì session phải gắn đúng visit_token đó
             // Ngăn chặn khách cũ quay lại bàn ở lượt khách tiếp theo sau khi bàn đã được đóng/mở lượt mới
+            $savedVisitToken = session()->get($visitSessionKey);
             if (!empty($table->visit_token)) {
-                $savedVisitToken = session()->get($visitSessionKey);
                 if (empty($savedVisitToken) || !hash_equals((string)$table->visit_token, (string)$savedVisitToken)) {
                     return false;
                 }
+            } elseif (!empty($savedVisitToken)) {
+                // Phiên bàn đã bị đóng (visit_token trên DB đã xóa) nên visit_token cũ không còn hiệu lực
+                return false;
             }
             return true;
         }

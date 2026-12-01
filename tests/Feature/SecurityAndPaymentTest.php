@@ -249,8 +249,15 @@ class SecurityAndPaymentTest extends TestCase
     {
         Config::set('payment.mode', 'demo');
 
-        $customer = User::where('roles', 'customer')->first();
-        $customerId = $customer ? $customer->id : 9;
+        $customer = User::where('roles', 'customer')->first() ?? User::create([
+            'username' => 'customer_3roles_' . uniqid(),
+            'fullname' => 'Khách Test VietQR 3 Roles',
+            'password' => bcrypt('123456'),
+            'phone' => '0988776655',
+            'roles' => 'customer',
+            'status' => 1,
+        ]);
+        $customerId = $customer->id;
 
         $order = Order::create([
             'user_id' => $customerId,
@@ -264,7 +271,7 @@ class SecurityAndPaymentTest extends TestCase
             'created_by' => 1,
         ]);
 
-        $response = $this->postJson(route('api.payment.simulate-webhook'), [
+        $response = $this->actingAs($customer)->postJson(route('api.payment.simulate-webhook'), [
             'order_id' => $order->id,
             'amount' => 500000,
         ]);

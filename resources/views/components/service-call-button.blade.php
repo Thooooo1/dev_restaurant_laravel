@@ -1,13 +1,39 @@
 <!-- Floating Service Call Button (Chuông gọi nhân viên phục vụ tại bàn) -->
 @php
+    $isExcludedRoute = request()->is('/')
+        || request()->routeIs('site.home')
+        || request()->is('dat-ban*')
+        || request()->routeIs('site.booking*')
+        || request()->routeIs('site.checkout*')
+        || request()->routeIs('site.vietqr.pay')
+        || request()->routeIs('site.momo.sandbox*');
+
+    $isDeliveryMode = session('dining_mode') === 'delivery';
+    $isDineInSession = session('is_table_order') === true || session('dining_mode') === 'dine_in';
+
     $currentTableId = session('table_id');
-    $currentTableName = session('table_name');
-    if ($currentTableId && !$currentTableName) {
-        $foundTable = \App\Models\Table::find($currentTableId);
-        $currentTableName = $foundTable ? $foundTable->name : null;
-    }
+    $currentTable = $currentTableId ? \App\Models\Table::find($currentTableId) : null;
+    $currentTableName = $currentTable ? $currentTable->name : session('table_name');
+
+    $hasValidVisitToken = $currentTable
+        && (
+            \App\Services\TableAccessService::isStaff()
+            || (
+                !empty($currentTable->visit_token)
+                && !empty(session('table_visit_token_' . $currentTable->id))
+                && hash_equals((string) $currentTable->visit_token, (string) session('table_visit_token_' . $currentTable->id))
+            )
+        );
+
+    $shouldShowServiceCall = !$isExcludedRoute
+        && !$isDeliveryMode
+        && $isDineInSession
+        && $currentTable
+        && \App\Services\TableAccessService::authorizeTableAccess($currentTable)
+        && $hasValidVisitToken;
 @endphp
 
+@if ($shouldShowServiceCall)
 <div id="serviceCallFloatingWidget" 
      class="fixed z-40 print:hidden font-sans transition-all duration-200 bottom-[74px] md:bottom-6 left-3 md:left-4">
     <!-- Nút chuông gọi phục vụ: Thiết kế tinh tế, thuần typography cao cấp, tương thích Windows, Mac, iOS & Android -->
@@ -561,3 +587,4 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 </script>
+@endif

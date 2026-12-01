@@ -50,7 +50,10 @@
                                 <span id="paymentStatusText">Đang chờ thanh toán</span>
                             </div>
 
-                            @if (config('payment.mode', 'production') === 'demo')
+                            @php
+                                $canUseDemoPaymentSimulator = config('payment.mode', 'production') === 'demo' && !app()->environment('production');
+                            @endphp
+                            @if ($canUseDemoPaymentSimulator)
                                 <button type="button"
                                         id="btnSimulatePayment"
                                         onclick="triggerSimulatePayment()"
@@ -194,8 +197,7 @@
             var orderId = {{ $order->id }};
             var checkStatusUrl = '{{ route("api.payment.check-status", $order->id) }}';
             var thanksUrl = '{{ route("site.thanks") }}';
-            var isDemoMode = @json(config('payment.mode', 'production') === 'demo');
-            var isCompleted = {{ (int)$order->payment_status === \App\Models\Order::PAYMENT_PAID ? 'true' : 'false' }};
+            var isCompleted = {{ $order->isPaid() ? 'true' : 'false' }};
             var countdownTimer = null;
             var pollInterval = null;
 
@@ -260,57 +262,51 @@
                     .catch(function () {});
             }, 3000);
 
-            // Kích hoạt xác nhận giả lập trên môi trường demo
-            window.triggerSimulatePayment = function () {
-                if (isCompleted) return;
+            @if ($canUseDemoPaymentSimulator)
+                // Kích hoạt xác nhận giả lập thủ công chỉ trên môi trường kiểm thử / demo
+                window.triggerSimulatePayment = function () {
+                    if (isCompleted) return;
 
-                var btn = document.getElementById('btnSimulatePayment');
-                if (btn) {
-                    btn.disabled = true;
-                    btn.textContent = 'Đang xác nhận giao dịch...';
-                }
-
-                var statusText = document.getElementById('paymentStatusText');
-                if (statusText) statusText.textContent = 'Đang xác nhận giao dịch...';
-
-                fetch('{{ route("api.payment.simulate-webhook") }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                    },
-                    body: JSON.stringify({
-                        order_id: orderId,
-                        amount: {{ (int)$order->total_price }}
-                    })
-                })
-                .then(function (res) { return res.json(); })
-                .then(function (data) {
-                    if (data && data.success) {
-                        showSuccessState();
-                    } else if (btn) {
-                        btn.disabled = false;
-                        btn.textContent = 'Thử lại xác nhận thanh toán (Chế độ Test)';
-                        if (statusText) statusText.textContent = 'Đang chờ thanh toán';
-                    }
-                })
-                .catch(function () {
+                    var btn = document.getElementById('btnSimulatePayment');
                     if (btn) {
-                        btn.disabled = false;
-                        btn.textContent = 'Thử lại xác nhận thanh toán (Chế độ Test)';
+                        btn.disabled = true;
+                        btn.textContent = 'Đang xác nhận giao dịch...';
                     }
-                    if (statusText) statusText.textContent = 'Đang chờ thanh toán';
-                });
-            };
 
-            if (isDemoMode) {
-                setTimeout(function () {
-                    if (!isCompleted) {
-                        window.triggerSimulatePayment();
-                    }
-                }, 3000);
-            }
+                    var statusText = document.getElementById('paymentStatusText');
+                    if (statusText) statusText.textContent = 'Đang xác nhận giao dịch...';
+
+                    fetch('{{ route("api.payment.simulate-webhook") }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                        },
+                        body: JSON.stringify({
+                            order_id: orderId,
+                            amount: {{ (int)$order->total_price }}
+                        })
+                    })
+                    .then(function (res) { return res.json(); })
+                    .then(function (data) {
+                        if (data && data.success) {
+                            showSuccessState();
+                        } else if (btn) {
+                            btn.disabled = false;
+                            btn.textContent = 'Thử lại xác nhận thanh toán (Chế độ Test)';
+                            if (statusText) statusText.textContent = 'Đang chờ thanh toán';
+                        }
+                    })
+                    .catch(function () {
+                        if (btn) {
+                            btn.disabled = false;
+                            btn.textContent = 'Thử lại xác nhận thanh toán (Chế độ Test)';
+                        }
+                        if (statusText) statusText.textContent = 'Đang chờ thanh toán';
+                    });
+                };
+            @endif
         });
     </script>
 </x-layout-frontend>
