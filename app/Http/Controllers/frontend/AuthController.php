@@ -19,7 +19,17 @@ class AuthController extends Controller
 {
     function login()
     {
-        return view("frontend.login");
+        if (Auth::check()) {
+            $user = Auth::user();
+            if ($user && ($user->isAdmin() || $user->isEmployee())) {
+                return redirect()->route($user->isAdmin() ? 'admin.dashboard' : 'admin.table-order.index');
+            }
+            return redirect()->route('site.home');
+        }
+
+        return response()
+            ->view("frontend.login")
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
     function dologin(Request $request)
     {
@@ -92,9 +102,11 @@ class AuthController extends Controller
             ]);
         }
         
-        // Chống lỗ hổng Open Redirect: Chỉ chấp nhận đường dẫn nội bộ hợp lệ
+        // Chống lỗ hổng Open Redirect & chặn redirect lặp về trang đăng nhập/đăng ký
         if ($redirectUrl && is_string($redirectUrl)) {
-            if (str_starts_with($redirectUrl, '/') && !str_starts_with($redirectUrl, '//') && !str_contains($redirectUrl, '\\') && !str_contains($redirectUrl, ':')) {
+            $cleanPath = rtrim((string) (parse_url($redirectUrl, PHP_URL_PATH) ?: $redirectUrl), '/');
+            $isAuthRoute = in_array($cleanPath, ['/dang-nhap', '/login', '/dang-ky', '/register', '/dang-xuat', '/admin/login'], true);
+            if (!$isAuthRoute && str_starts_with($redirectUrl, '/') && !str_starts_with($redirectUrl, '//') && !str_contains($redirectUrl, '\\') && !str_contains($redirectUrl, ':')) {
                 return redirect($redirectUrl);
             }
         }

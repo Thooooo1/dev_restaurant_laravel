@@ -14,7 +14,20 @@ class AuthController extends Controller
      */
     public function login()
     {
-        return view("backend.login");
+        if (Auth::check()) {
+            $user = Auth::user();
+            if ($user && $user->isAdmin()) {
+                return redirect()->route('admin.dashboard');
+            }
+            if ($user && $user->isEmployee()) {
+                return redirect()->route('admin.table-order.index');
+            }
+            return redirect()->route('site.home');
+        }
+
+        return response()
+            ->view("backend.login")
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
     function dologin(Request $request){
         $request->validate([
