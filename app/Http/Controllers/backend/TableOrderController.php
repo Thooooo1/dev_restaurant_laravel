@@ -1082,9 +1082,14 @@ class TableOrderController extends Controller
 
             // Nếu đơn hàng đã hoàn tất hoặc đã thanh toán trước đó, từ chối thanh toán trùng lặp (chống thanh toán 2 lần)
             if ((int)$order->status === OrderStatus::COMPLETED || $order->payment_status === Order::PAYMENT_PAID) {
-                Table::where('locked_order_id', $order->id)->update(['locked_order_id' => null]);
+                Table::where('locked_order_id', $order->id)->update(['status' => 0, 'locked_order_id' => null]);
                 if ($order->table_id) {
-                    Table::where('id', $order->table_id)->update(['status' => 0, 'locked_order_id' => null]);
+                    $table = Table::find($order->table_id);
+                    if ($table) {
+                        $table->status = 0;
+                        $table->locked_order_id = null;
+                        $table->closeVisit();
+                    }
                 }
                 return response()->json([
                     'success' => false,
@@ -1100,6 +1105,16 @@ class TableOrderController extends Controller
                 ], 400);
             }
 
+            $activeItemCount = Orderdetail::where('order_id', $order->id)
+                ->where('status', '!=', 'cancelled')
+                ->count();
+            if ($activeItemCount === 0) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Hóa đơn này chưa có món ăn hợp lệ để thanh toán.'
+                ], 422);
+            }
+
             // Tính lại chính xác tổng tiền (bao gồm ưu đãi 10% tại bàn) từ các chi tiết món hợp lệ trong DB (tuyệt đối không tin tưởng client)
             $actualTotal = (float) \App\Services\PricingService::recalculateOrderTotal($order->id, true);
 
@@ -1112,8 +1127,35 @@ class TableOrderController extends Controller
             $order->has_new_items = false;
             $order->save();
 
-            // Clear table lock cho các bàn liên kết
-            Table::where('locked_order_id', $order->id)->update(['locked_order_id' => null]);
+            // Giải phóng bàn chính, bàn gộp và thu hồi phiên phục vụ (visit_token)
+            $linkedTables = Table::where('locked_order_id', $order->id)->get();
+            foreach ($linkedTables as $linkedTable) {
+                $linkedTable->status = 0;
+                $linkedTable->locked_order_id = null;
+                $linkedTable->closeVisit();
+            }
+            if ($order->table_id) {
+                $mainTable = Table::find($order->table_id);
+                if ($mainTable) {
+                    $mainTable->status = 0;
+                    $mainTable->locked_order_id = null;
+                    $mainTable->closeVisit();
+                }
+
+                try {
+                    \App\Models\ServiceCall::where('table_id', $order->table_id)
+                        ->whereIn('status', [\App\Models\ServiceCall::STATUS_PENDING, \App\Models\ServiceCall::STATUS_PROCESSING])
+                        ->update([
+                            'status' => \App\Models\ServiceCall::STATUS_COMPLETED,
+                            'handled_by' => Auth::id(),
+                            'handled_at' => now(),
+                        ]);
+                } catch (\Throwable $e) {}
+            }
+
+            try {
+                app(\App\Services\VietQRService::class)->clearSessionExpiry((int)$order->id);
+            } catch (\Throwable $e) {}
 
             $pmText = $request->payment_method == 2 ? 'Chuyển khoản VietQR' : 'Tiền mặt';
             $refCode = 'POS_' . $order->id . '_' . time();
