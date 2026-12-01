@@ -99,6 +99,15 @@ class DashboardController extends Controller
             })
             ->sum('total_price');
 
+        // Tiền đã thu thực tế qua VietQR/trả trước cho đơn giao hàng/mang về nhưng chưa hoàn tất giao nhận
+        $pendingRecognitionQuery = Order::whereNull('deleted_at')
+            ->netCollected()
+            ->whereNull('revenue_recognized_at')
+            ->where('status', '!=', OrderStatus::CANCELLED)
+            ->whereRaw('COALESCE(paid_at, created_at) BETWEEN ? AND ?', [$currentStart, $currentEnd]);
+        $pendingRecognitionRevenue = (int) (clone $pendingRecognitionQuery)->sum('total_price');
+        $pendingRecognitionCount = (int) (clone $pendingRecognitionQuery)->count();
+
         // KPI 2: ĐƠN HÀNG (V1-P2-14: Phân tách chuẩn xác từng kênh qua getChannel)
         $currentOrdersCollection = $buildPeriodOrders($currentStart, $currentEnd)->get();
         $orderCount = $currentOrdersCollection->count();
@@ -268,6 +277,8 @@ class DashboardController extends Controller
             'revenueGrowth' => $revenueGrowth,
             'cashRevenue' => $cashRevenue,
             'transferRevenue' => $transferRevenue,
+            'pendingRecognitionRevenue' => $pendingRecognitionRevenue,
+            'pendingRecognitionCount' => $pendingRecognitionCount,
 
             // KPI 2: Đơn hàng
             'orderCount' => $orderCount,

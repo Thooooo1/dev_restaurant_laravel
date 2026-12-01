@@ -70,6 +70,14 @@
                     <span class="text-gray-300">|</span>
                     <span>CK: <strong class="text-[rgba(0,0,0,0.85)] font-semibold">{{ number_format($transferRevenue, 0, ',', '.') }} ₫</strong></span>
                 </div>
+                @if(($pendingRecognitionCount ?? 0) > 0)
+                    <div class="mt-2 pt-2 border-t border-dashed border-[#F0F0F0] flex items-center justify-between text-[11px] text-amber-700">
+                        <span>Đã thu chờ giao ({{ $pendingRecognitionCount }} đơn):</span>
+                        <a href="{{ url('admin/order') }}" class="font-bold hover:underline">
+                            {{ number_format($pendingRecognitionRevenue, 0, ',', '.') }} ₫ →
+                        </a>
+                    </div>
+                @endif
             </div>
 
             <!-- CARD 2: ĐƠN HÀNG -->

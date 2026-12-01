@@ -894,6 +894,7 @@ class SecurityAndPaymentTest extends TestCase
             'payment_status' => Order::PAYMENT_PAID,
             'paid_at' => Carbon::now(),
             'revenue_recognized_at' => null,
+            'delivery_status' => Order::DELIVERY_WAITING,
             'status' => 1,
         ]);
 
@@ -902,7 +903,23 @@ class SecurityAndPaymentTest extends TestCase
             ->assertSee('#' . $deliveryVietqr->id)
             ->assertSee('Giao hàng tận nơi')
             ->assertSee('Chờ giao (Đã TT)')
-            ->assertSee('Chuyển khoản');
+            ->assertSee('Chuyển khoản')
+            ->assertSee('Đã thu chờ giao (')
+            ->assertSee('450.000 ₫');
+
+        // Cho phep Admin chuyen thang tu waiting -> delivered trong 1 thao tac va ghi nhan doanh thu ngay
+        $this->actingAs($admin)->postJson(route('admin.order.updateDelivery', $deliveryVietqr->id), [
+            'delivery_status' => Order::DELIVERY_DELIVERED,
+        ])->assertStatus(200)->assertJson(['success' => true]);
+
+        $deliveryVietqr->refresh();
+        $this->assertEquals(2, (int) $deliveryVietqr->status);
+        $this->assertNotNull($deliveryVietqr->revenue_recognized_at);
+
+        $afterDash = $this->actingAs($admin)->get(route('admin.dashboard'));
+        $afterDash->assertStatus(200);
+        $afterData = $afterDash->original->getData();
+        $this->assertGreaterThanOrEqual(450000, (int) $afterData['revenue']);
 
         $deliveryVietqr->forceDelete();
     }

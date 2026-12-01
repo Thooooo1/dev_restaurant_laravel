@@ -97,6 +97,10 @@ class OrderController extends Controller
                         }
                     }
                 } elseif ($toStatus === \App\Enums\OrderStatus::COMPLETED) {
+                    if ($order->isDelivery() && $order->delivery_status !== Order::DELIVERY_DELIVERED) {
+                        $order->delivery_status = Order::DELIVERY_DELIVERED;
+                        $order->delivered_at = $order->delivered_at ?: now();
+                    }
                     if ($order->isPaid() && !$order->revenue_recognized_at) {
                         $order->revenue_recognized_at = now();
                     }

@@ -282,6 +282,7 @@ class TableOrderController extends Controller
 
             $actualTotal = (float) \App\Services\PricingService::recalculateOrderTotal($lockedOrder->id, true);
 
+            $lockedOrder->status = \App\Enums\OrderStatus::COMPLETED;
             $lockedOrder->payment_status = Order::PAYMENT_PAID;
             $lockedOrder->paid_at = now();
             $lockedOrder->revenue_recognized_at = now();
@@ -289,6 +290,11 @@ class TableOrderController extends Controller
             $lockedOrder->total_price = $actualTotal > 0 ? $actualTotal : $lockedOrder->total_price;
             $lockedOrder->has_new_items = false;
             $lockedOrder->save();
+
+            Table::where('locked_order_id', $lockedOrder->id)->update(['locked_order_id' => null]);
+            if ($lockedOrder->table_id) {
+                Table::where('id', $lockedOrder->table_id)->update(['status' => 0, 'locked_order_id' => null]);
+            }
 
             // Ghi nhận nhật ký PaymentTransaction
             try {
