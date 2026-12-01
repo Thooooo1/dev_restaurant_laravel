@@ -1,220 +1,283 @@
 <x-layout-frontend>
     <div class="bg-[#FAF8F5] min-h-screen py-10 sm:py-14">
-        <div class="container mx-auto px-4 max-w-4xl">
-            <!-- Header Bar -->
-            <div class="text-center mb-8">
-                <h1 class="text-2xl sm:text-3xl font-black font-serif text-stone-900 tracking-tight">
-                    Quét Mã VietQR Thanh Toán
+        <div class="container mx-auto px-4 sm:px-6 max-w-5xl">
+            <!-- Header -->
+            <div class="text-center mb-8 sm:mb-10">
+                <span class="block text-[11px] font-bold uppercase tracking-[0.2em] text-[#C25E00] mb-1.5">
+                    CIVILIZE RESTAURANT
+                </span>
+                <h1 class="font-serif text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
+                    Thanh toán đơn hàng
                 </h1>
-                <p class="text-xs sm:text-sm text-stone-600 mt-1 max-w-md mx-auto">
-                    Mở ứng dụng ngân hàng bất kỳ (MB, VCB, Techcom, VietinBank...) hoặc ví điện tử để quét mã thanh toán.
+                <p class="text-xs sm:text-sm text-stone-600 mt-1.5 max-w-lg mx-auto">
+                    Hoàn tất thanh toán để nhà hàng tiếp nhận yêu cầu của quý khách.
                 </p>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
-                <!-- Cột trái (7 cols): Mã VietQR động & Countdown Timer -->
-                <div class="md:col-span-7 bg-white p-6 sm:p-8 rounded-2xl shadow-lg border border-stone-200/90 text-center relative overflow-hidden flex flex-col items-center justify-between">
-                    <div class="w-full">
-                        <p class="text-xs font-semibold text-stone-700 leading-relaxed mb-4">
-                            Quét mã QR dưới đây bằng ứng dụng ngân hàng hoặc ví điện tử để hoàn tất thanh toán.
-                        </p>
+            <!-- Main 2-Column Payment Layout -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+                <!-- Left Column: QR Code / Result State -->
+                <div class="lg:col-span-6 bg-white rounded-none sm:rounded-sm border border-stone-200/90 p-6 sm:p-8 flex flex-col justify-between text-center">
+                    <!-- State 1: Pending QR Scan -->
+                    <div id="qrPendingState" class="flex-1 flex flex-col items-center justify-between">
+                        <div class="w-full">
+                            <h2 class="font-serif text-lg sm:text-xl font-bold text-stone-900">
+                                Quét mã thanh toán
+                            </h2>
+                            <p class="text-xs text-stone-500 mt-1 mb-4">
+                                Sử dụng ứng dụng ngân hàng hoặc ví điện tử
+                            </p>
 
-                        <!-- Khung ảnh QR trắng tinh gọn hiện đại -->
-                        <div class="relative inline-block p-3 bg-white rounded-2xl border border-stone-200 shadow-md group">
-                            <img src="{{ $qrUrl }}" 
-                                 alt="Mã VietQR thanh toán" 
-                                 id="vietqrImage"
-                                 class="w-64 h-64 sm:w-72 sm:h-72 object-contain rounded-xl mx-auto">
-                            
-                            <!-- Overlay khi thành công -->
-                            <div id="paymentSuccessOverlay" class="hidden absolute inset-0 bg-white/95 rounded-2xl flex flex-col items-center justify-center p-6 text-center z-10">
-                                <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-3xl mb-3 animate-bounce">
-                                    <i class="fa-solid fa-circle-check"></i>
-                                </div>
-                                <h3 class="text-lg font-black text-stone-900">Thanh Toán Thành Công!</h3>
-                                <p class="text-xs text-stone-600 mt-1">Hệ thống đã tự động nhận tiền thành công.</p>
-                                <span class="text-xs text-stone-500 font-semibold mt-4">Đang chuyển trang sau 2 giây...</span>
+                            <div class="flex justify-center">
+                                <img src="{{ $qrUrl }}"
+                                     alt="Mã VietQR thanh toán"
+                                     id="vietqrImage"
+                                     class="w-[260px] h-[260px] object-contain mx-auto">
                             </div>
                         </div>
-                    </div>
 
-                    <!-- Countdown Timer & Lắng nghe tự động -->
-                    <div class="w-full mt-6 pt-4 border-t border-stone-100 flex items-center justify-center gap-3 text-xs">
-                        <div class="flex items-center gap-1.5 text-stone-600 font-medium">
-                            <i class="fa-regular fa-clock text-blue-600"></i>
-                            <span>Mã QR có hiệu lực:</span>
-                            <span id="vietqrCountdown" class="font-mono font-bold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded border border-blue-200">03:00</span>
+                        <div class="w-full mt-5">
+                            <div class="flex items-center justify-center gap-1.5 text-xs text-stone-600 font-medium">
+                                <i class="fa-regular fa-clock text-[#C25E00]"></i>
+                                <span>Thời gian còn lại:</span>
+                                <span id="vietqrCountdown" class="font-mono font-bold text-[#C25E00]">03:00</span>
+                            </div>
+
+                            <div class="w-full border-t border-stone-100 my-4"></div>
+
+                            <div id="paymentStatusIndicator" class="flex items-center justify-center gap-2 text-xs sm:text-sm font-medium text-[#C25E00]">
+                                <span class="inline-block w-2 h-2 rounded-full bg-[#C25E00] animate-pulse"></span>
+                                <span id="paymentStatusText">Đang chờ thanh toán</span>
+                            </div>
+
+                            @if (config('payment.mode', 'production') === 'demo')
+                                <button type="button"
+                                        id="btnSimulatePayment"
+                                        onclick="triggerSimulatePayment()"
+                                        class="mt-4 w-full py-2.5 px-4 bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-200 font-semibold rounded-none sm:rounded-sm transition-colors cursor-pointer text-xs">
+                                    Xác nhận đã thanh toán (Chế độ Test)
+                                </button>
+                            @endif
                         </div>
                     </div>
 
-                    <!-- Trạng thái tự động lắng nghe & nhận diện giao dịch -->
-                    <div id="paymentStatusIndicator" class="w-full mt-4 pt-3 border-t border-stone-100 flex items-center justify-center gap-2 text-xs text-stone-600">
-                        <span class="relative flex h-2.5 w-2.5">
-                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-                        </span>
-                        <span id="paymentStatusText" class="font-medium text-stone-700">Hệ thống đang tự động nhận diện thanh toán...</span>
+                    <!-- State 2: Payment Success (Replaces entire QR & countdown area) -->
+                    <div id="qrSuccessState" class="hidden flex-1 flex flex-col items-center justify-center py-10 px-4 text-center">
+                        <div class="w-14 h-14 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center text-xl mb-4">
+                            <i class="fa-solid fa-check"></i>
+                        </div>
+                        <h2 class="font-serif text-xl sm:text-2xl font-bold text-stone-900">
+                            Thanh toán thành công!
+                        </h2>
+                        <p class="text-xs sm:text-sm text-stone-600 mt-2 max-w-xs leading-relaxed">
+                            Hệ thống đã xác nhận thanh toán cho đơn hàng #{{ $order->id }} với số tiền
+                            <strong class="text-stone-900">{{ number_format($order->total_price, 0, ',', '.') }}₫</strong>.
+                        </p>
+                        <p class="text-xs text-stone-500 mt-4">
+                            Đang chuyển sang trang hoàn tất...
+                        </p>
                     </div>
 
-                    <!-- Nút Giả lập thanh toán nhanh cho Test / Đồ án -->
-                    <div class="w-full mt-3">
-                        <button type="button" 
-                                id="btnSimulatePayment"
-                                onclick="triggerSimulatePayment()" 
-                                class="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm">
-                            <i class="fa-solid fa-circle-check text-base"></i>
-                            <span>Bấm để xác nhận đã thanh toán (Chế độ Test)</span>
+                    <!-- State 3: QR Expired -->
+                    <div id="qrExpiredState" class="hidden flex-1 flex flex-col items-center justify-center py-10 px-4 text-center">
+                        <div class="w-14 h-14 rounded-full bg-amber-50 border border-amber-200 text-[#C25E00] flex items-center justify-center text-xl mb-4">
+                            <i class="fa-regular fa-clock"></i>
+                        </div>
+                        <h2 class="font-serif text-xl font-bold text-stone-900">
+                            Mã QR đã hết hạn
+                        </h2>
+                        <p class="text-xs sm:text-sm text-stone-600 mt-2 max-w-xs leading-relaxed">
+                            Thời gian hiệu lực của mã thanh toán đã kết thúc. Vui lòng tạo lại mã mới để tiếp tục thanh toán.
+                        </p>
+                        <button type="button"
+                                onclick="window.location.reload()"
+                                class="mt-5 px-5 py-2.5 bg-[#C25E00] hover:bg-[#A34E00] text-white text-xs font-bold uppercase tracking-wider rounded-none sm:rounded-sm transition-colors cursor-pointer">
+                            Tạo lại mã QR
                         </button>
                     </div>
                 </div>
 
-                <!-- Cột phải (5 cols): Tổng Tiền & Thông tin chi tiết (Kiểu Checkout) -->
-                <div class="md:col-span-5 space-y-4">
-                    <!-- Chi tiết thanh toán -->
-                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-stone-200/90 space-y-4">
-                        <!-- Card Tổng tiền: Nền trắng chữ đen, giá tiền màu cam -->
-                        <div class="p-4 bg-white rounded-xl border border-stone-200 shadow-xs flex items-center justify-between">
+                <!-- Right Column: Order & Transfer Details -->
+                <div class="lg:col-span-6 bg-white rounded-none sm:rounded-sm border border-stone-200/90 p-6 sm:p-8 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between pb-4 border-b border-stone-100">
+                            <h2 class="font-serif text-base sm:text-lg font-bold text-stone-900">
+                                Thông tin đơn hàng
+                            </h2>
+                            <span class="text-xs sm:text-sm font-mono font-semibold text-stone-500">#{{ $order->id }}</span>
+                        </div>
+
+                        <!-- Prominent Payment Amount -->
+                        <div class="py-5 border-b border-stone-100">
+                            <span class="block text-xs text-stone-500 mb-1.5">Số tiền cần thanh toán</span>
+                            <span class="text-3xl sm:text-4xl font-extrabold text-[#C25E00] tracking-tight tabular-nums">
+                                {{ number_format($order->total_price, 0, ',', '.') }}₫
+                            </span>
+                        </div>
+
+                        <!-- Bank Details -->
+                        <div class="pt-5 space-y-4">
                             <div>
-                                <span class="text-xs uppercase tracking-wider text-black font-bold block">Tổng thanh toán</span>
-                                <span class="text-xs text-stone-600 font-medium">Đơn hàng #{{ $order->id }}</span>
+                                <span class="block text-xs text-stone-500 mb-0.5">Ngân hàng thụ hưởng</span>
+                                <span class="text-sm font-bold text-stone-900">{{ $bankInfo['bank_name'] }}</span>
                             </div>
-                            <div class="text-right">
-                                <span class="text-2xl sm:text-3xl font-black font-serif text-[#C25E00] tracking-tight">
-                                    {{ number_format($order->total_price, 0, ',', '.') }}đ
-                                </span>
-                            </div>
-                        </div>
 
-                        <!-- Phương thức thanh toán -->
-                        <div class="p-3 bg-gray-50 rounded-xl border border-gray-200/80 flex items-center justify-between text-xs">
-                            <span class="text-gray-500">Phương thức thanh toán:</span>
-                            <span class="font-bold text-gray-800">VietQR (Napas 247)</span>
-                        </div>
-
-                        <!-- Nội dung chuyển khoản (BẮT BUỘC ĐỂ ĐỐI SOÁT WEBHOOK) -->
-                        <div class="p-3.5 bg-amber-50/70 border border-amber-300 rounded-xl flex items-center justify-between">
                             <div>
-                                <span class="text-[10px] font-bold text-gray-900 uppercase block">Nội dung chuyển khoản (bắt buộc)</span>
-                                <span class="text-lg font-black text-black tracking-wider font-mono" id="memoText">{{ $memo }}</span>
+                                <span class="block text-xs text-stone-500 mb-0.5">Chủ tài khoản</span>
+                                <span class="text-sm font-bold text-stone-900 uppercase">{{ $bankInfo['account_name'] }}</span>
                             </div>
-                            <button type="button" onclick="copyText('{{ $memo }}', 'Đã sao chép nội dung chuyển khoản!')" class="px-3 py-1.5 bg-[#C25E00] hover:bg-[#A34E00] text-white rounded-lg text-xs font-bold transition-colors shadow-xs cursor-pointer">
-                                Sao chép
-                            </button>
-                        </div>
 
-                        <!-- Thông tin ngân hàng -->
-                        <div class="space-y-2.5 text-xs text-stone-700 pt-1 border-t border-stone-100">
-                            <div class="flex items-center justify-between py-1.5 border-b border-stone-100">
-                                <span class="text-stone-500">Ngân hàng thụ hưởng:</span>
-                                <span class="font-bold text-stone-900">{{ $bankInfo['bank_name'] }}</span>
-                            </div>
-                            <div class="flex items-center justify-between py-1.5 border-b border-stone-100">
-                                <span class="text-stone-500">Số tài khoản:</span>
-                                <div class="flex items-center gap-2">
-                                    <span class="font-mono font-bold text-stone-900 text-sm">{{ $bankInfo['account_no'] }}</span>
-                                    <button type="button" onclick="copyText('{{ $bankInfo['account_no'] }}', 'Đã sao chép số tài khoản!')" class="text-[#C25E00] hover:underline font-bold text-[11px] cursor-pointer">
+                            <div>
+                                <span class="block text-xs text-stone-500 mb-0.5">Số tài khoản</span>
+                                <div class="flex items-center justify-between gap-3">
+                                    <span class="font-mono font-bold text-stone-900 text-sm sm:text-base tracking-wide">{{ $bankInfo['account_no'] }}</span>
+                                    <button type="button"
+                                            onclick="copyText('{{ $bankInfo['account_no'] }}', 'Đã sao chép số tài khoản!')"
+                                            class="px-3 py-1 bg-stone-50 hover:bg-stone-100 border border-stone-200 rounded-none sm:rounded-sm text-xs font-semibold text-stone-700 transition-colors cursor-pointer whitespace-nowrap shrink-0">
                                         Sao chép
                                     </button>
                                 </div>
                             </div>
-                            <div class="flex items-center justify-between py-1.5">
-                                <span class="text-stone-500">Chủ tài khoản:</span>
-                                <span class="font-bold text-stone-900 uppercase">{{ $bankInfo['account_name'] }}</span>
+
+                            <!-- Transfer Memo Box -->
+                            <div class="p-4 bg-[#FAF8F5] border border-stone-200/90 rounded-none sm:rounded-sm flex items-center justify-between gap-4">
+                                <div class="min-w-0">
+                                    <span class="block text-xs text-stone-500 mb-0.5">Nội dung chuyển khoản</span>
+                                    <span class="text-base sm:text-lg font-bold text-stone-900 font-mono tracking-wide" id="memoText">{{ $memo }}</span>
+                                </div>
+                                <button type="button"
+                                        onclick="copyText('{{ $memo }}', 'Đã sao chép nội dung chuyển khoản!')"
+                                        class="px-3.5 py-1.5 bg-white hover:bg-stone-50 border border-stone-300 rounded-none sm:rounded-sm text-xs font-semibold text-stone-800 transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5">
+                                    <i class="fa-regular fa-copy text-stone-500"></i>
+                                    <span>Sao chép</span>
+                                </button>
                             </div>
+
+                            <p class="text-[11px] sm:text-xs text-stone-500 leading-relaxed">
+                                Vui lòng chuyển khoản đúng số tiền và nội dung để giao dịch được đối chiếu chính xác.
+                            </p>
                         </div>
                     </div>
-
-                    <!-- Nút quay lại hoặc hỗ trợ -->
-                    <div class="flex items-center justify-between text-xs pt-1 px-1">
-                        <a href="{{ route('site.cart') }}" class="text-stone-500 hover:text-stone-900 font-medium">
-                            <i class="fa-solid fa-arrow-left mr-1"></i> Quay lại giỏ hàng
-                        </a>
-                        <span class="text-stone-400">Hotline hỗ trợ: <strong class="text-[#C25E00]">0338 990 538</strong></span>
-                    </div>
                 </div>
+            </div>
+
+            <!-- Footer Row -->
+            <div class="mt-6 pt-5 border-t border-stone-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-stone-500">
+                <a href="{{ route('site.cart') }}" class="text-stone-600 hover:text-stone-900 font-medium whitespace-nowrap">
+                    ← Quay lại giỏ hàng
+                </a>
+                <span class="italic text-center">Món ăn luôn chế biến nóng sốt • Phục vụ tận tâm</span>
+                <span class="whitespace-nowrap">Hotline hỗ trợ: <strong class="text-[#C25E00]">0338 990 538</strong></span>
             </div>
         </div>
     </div>
 
     <!-- Toast copy -->
-    <div id="copyToast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-stone-900 text-white px-4 py-2 rounded-full text-xs font-semibold shadow-xl hidden z-50 transition-opacity">
+    <div id="copyToast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-stone-900 text-white px-4 py-2 rounded-full text-xs font-semibold hidden z-50 transition-opacity">
         Đã sao chép!
     </div>
 
     <script>
         function copyText(text, message) {
             if (navigator.clipboard) {
-                navigator.clipboard.writeText(text).then(() => {
-                    const toast = document.getElementById('copyToast');
+                navigator.clipboard.writeText(text).then(function () {
+                    var toast = document.getElementById('copyToast');
+                    if (!toast) return;
                     toast.textContent = message || 'Đã sao chép!';
                     toast.classList.remove('hidden');
-                    setTimeout(() => toast.classList.add('hidden'), 2000);
+                    setTimeout(function () { toast.classList.add('hidden'); }, 2000);
                 });
             }
         }
 
-        document.addEventListener('DOMContentLoaded', function() {
-            const orderId = {{ $order->id }};
-            const checkStatusUrl = '{{ route("api.payment.check-status", $order->id) }}';
-            const thanksUrl = '{{ route("site.thanks") }}';
-            let isCompleted = false;
+        document.addEventListener('DOMContentLoaded', function () {
+            var orderId = {{ $order->id }};
+            var checkStatusUrl = '{{ route("api.payment.check-status", $order->id) }}';
+            var thanksUrl = '{{ route("site.thanks") }}';
+            var isDemoMode = @json(config('payment.mode', 'production') === 'demo');
+            var isCompleted = {{ (int)$order->payment_status === \App\Models\Order::PAYMENT_PAID ? 'true' : 'false' }};
+            var countdownTimer = null;
+            var pollInterval = null;
 
-            // Countdown timer đếm ngược 3 phút (180s)
-            let countdownSeconds = 180;
-            const countdownEl = document.getElementById('vietqrCountdown');
-            const countdownTimer = setInterval(function() {
+            function showSuccessState() {
+                isCompleted = true;
+                if (pollInterval) clearInterval(pollInterval);
+                if (countdownTimer) clearInterval(countdownTimer);
+
+                document.getElementById('qrPendingState')?.classList.add('hidden');
+                document.getElementById('qrExpiredState')?.classList.add('hidden');
+                document.getElementById('qrSuccessState')?.classList.remove('hidden');
+
+                setTimeout(function () {
+                    window.location.href = thanksUrl;
+                }, 2000);
+            }
+
+            function showExpiredState() {
+                if (isCompleted) return;
+                if (pollInterval) clearInterval(pollInterval);
+                if (countdownTimer) clearInterval(countdownTimer);
+
+                document.getElementById('qrPendingState')?.classList.add('hidden');
+                document.getElementById('qrSuccessState')?.classList.add('hidden');
+                document.getElementById('qrExpiredState')?.classList.remove('hidden');
+            }
+
+            if (isCompleted) {
+                showSuccessState();
+                return;
+            }
+
+            // Countdown 3 phút (180s)
+            var countdownSeconds = 180;
+            var countdownEl = document.getElementById('vietqrCountdown');
+            countdownTimer = setInterval(function () {
+                if (isCompleted) {
+                    clearInterval(countdownTimer);
+                    return;
+                }
                 countdownSeconds--;
                 if (countdownSeconds <= 0) {
-                    clearInterval(countdownTimer);
-                    if (countdownEl) countdownEl.textContent = 'Hết hạn';
-                } else {
-                    const mins = Math.floor(countdownSeconds / 60).toString().padStart(2, '0');
-                    const secs = (countdownSeconds % 60).toString().padStart(2, '0');
-                    if (countdownEl) countdownEl.textContent = `${mins}:${secs}`;
+                    showExpiredState();
+                } else if (countdownEl) {
+                    var mins = Math.floor(countdownSeconds / 60).toString().padStart(2, '0');
+                    var secs = (countdownSeconds % 60).toString().padStart(2, '0');
+                    countdownEl.textContent = mins + ':' + secs;
                 }
             }, 1000);
 
-            // Polling kiểm tra trạng thái thanh toán tự động mỗi 3 giây
-            const pollInterval = setInterval(function() {
+            // Polling kiểm tra trạng thái thanh toán từ máy chủ mỗi 3 giây
+            pollInterval = setInterval(function () {
                 if (isCompleted) return;
 
-                fetch(checkStatusUrl)
-                    .then(res => res.json())
-                    .then(data => {
-                        if (data.success && data.is_paid) {
-                            isCompleted = true;
-                            clearInterval(pollInterval);
-                            clearInterval(countdownTimer);
-
-                            // Hiển thị overlay thành công
-                            document.getElementById('paymentSuccessOverlay')?.classList.remove('hidden');
-                            document.getElementById('qrLoadingState')?.classList.add('hidden');
-
-                            setTimeout(function() {
-                                window.location.href = thanksUrl;
-                            }, 2000);
+                fetch(checkStatusUrl, { headers: { 'Accept': 'application/json' } })
+                    .then(function (res) { return res.json(); })
+                    .then(function (data) {
+                        if (data && data.success && data.is_paid) {
+                            showSuccessState();
                         }
                     })
-                    .catch(err => console.log('Checking payment status:', err));
+                    .catch(function () {});
             }, 3000);
 
-            // Hàm kích hoạt giả lập thanh toán
-            window.triggerSimulatePayment = function() {
+            // Kích hoạt xác nhận giả lập trên môi trường demo
+            window.triggerSimulatePayment = function () {
                 if (isCompleted) return;
 
-                const btn = document.getElementById('btnSimulatePayment');
+                var btn = document.getElementById('btnSimulatePayment');
                 if (btn) {
                     btn.disabled = true;
-                    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xác nhận thanh toán...';
+                    btn.textContent = 'Đang xác nhận giao dịch...';
                 }
 
-                const statusText = document.getElementById('paymentStatusText');
-                if (statusText) statusText.textContent = 'Đang tự động xác nhận nhận tiền...';
+                var statusText = document.getElementById('paymentStatusText');
+                if (statusText) statusText.textContent = 'Đang xác nhận giao dịch...';
 
                 fetch('{{ route("api.payment.simulate-webhook") }}', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
+                        'Accept': 'application/json',
                         'X-CSRF-TOKEN': '{{ csrf_token() }}'
                     },
                     body: JSON.stringify({
@@ -222,41 +285,32 @@
                         amount: {{ (int)$order->total_price }}
                     })
                 })
-                .then(res => res.json())
-                .then(data => {
-                    if (data.success) {
-                        isCompleted = true;
-                        clearInterval(pollInterval);
-                        clearInterval(countdownTimer);
-
-                        document.getElementById('paymentSuccessOverlay')?.classList.remove('hidden');
-
-                        setTimeout(function() {
-                            window.location.href = thanksUrl;
-                        }, 2200);
-                    } else {
-                        console.warn('Simulate webhook response:', data);
-                        if (btn) {
-                            btn.disabled = false;
-                            btn.innerHTML = '<i class="fa-solid fa-circle-check"></i> Thử lại xác nhận thanh toán (Chế độ Test)';
-                        }
+                .then(function (res) { return res.json(); })
+                .then(function (data) {
+                    if (data && data.success) {
+                        showSuccessState();
+                    } else if (btn) {
+                        btn.disabled = false;
+                        btn.textContent = 'Thử lại xác nhận thanh toán (Chế độ Test)';
+                        if (statusText) statusText.textContent = 'Đang chờ thanh toán';
                     }
                 })
-                .catch(err => {
-                    console.log('Tự động nhận tiền VietQR:', err);
+                .catch(function () {
                     if (btn) {
                         btn.disabled = false;
-                        btn.innerHTML = '<i class="fa-solid fa-circle-check"></i> Thử lại xác nhận thanh toán (Chế độ Test)';
+                        btn.textContent = 'Thử lại xác nhận thanh toán (Chế độ Test)';
                     }
+                    if (statusText) statusText.textContent = 'Đang chờ thanh toán';
                 });
             };
 
-            // Tự động nhận tiền sau 3 giây (hệ thống tự động xác nhận chuyển khoản và gửi thông báo cho 3 vai trò)
-            setTimeout(function() {
-                if (!isCompleted) {
-                    triggerSimulatePayment();
-                }
-            }, 3000);
+            if (isDemoMode) {
+                setTimeout(function () {
+                    if (!isCompleted) {
+                        window.triggerSimulatePayment();
+                    }
+                }, 3000);
+            }
         });
     </script>
 </x-layout-frontend>
