@@ -847,17 +847,16 @@
     {{ $footer ?? '' }}
 
     <script>
-        // Global Toast Notification (Phong cách tối giản, tuyệt đối không có icon hay emoji theo yêu cầu)
+        // Chỉ hiển thị thông báo nổi khi thực sự có lỗi (tránh đè lên nút chatbot/giao diện)
         window.showGlobalCartToast = function(message, type = 'success') {
+            if (type !== 'error') return;
+
             const existing = document.getElementById('globalCartToastNotification');
             if (existing) existing.remove();
 
             const toast = document.createElement('div');
             toast.id = 'globalCartToastNotification';
-            toast.className = `fixed bottom-20 right-5 z-[999999] px-4 py-2.5 rounded shadow-xl text-xs font-bold flex items-center transform transition-all duration-300 ease-out translate-y-2 opacity-0 ${
-                type === 'success' ? 'bg-stone-900 text-white border border-[#C25E00]' :
-                (type === 'error' ? 'bg-red-900 text-white border border-red-700' : 'bg-stone-900 text-white border border-stone-700')
-            }`;
+            toast.className = 'fixed top-20 right-4 z-[999999] px-4 py-2.5 rounded shadow-xl text-xs font-bold flex items-center transform transition-all duration-300 ease-out translate-y-2 opacity-0 bg-red-900 text-white border border-red-700';
             toast.style.zIndex = '999999';
             toast.textContent = message;
             document.body.appendChild(toast);
@@ -933,7 +932,6 @@
                     if (typeof window.renderLiveCartFromData === 'function') {
                         window.renderLiveCartFromData(data);
                     }
-                    window.showGlobalCartToast(data.message || 'Đã thêm món vào giỏ hàng', 'success');
                 } else {
                     window.showGlobalCartToast((data && data.message) ? data.message : 'Không thể thêm món vào giỏ', 'error');
                 }

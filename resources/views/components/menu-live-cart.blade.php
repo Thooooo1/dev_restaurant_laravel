@@ -575,7 +575,6 @@
         .then(data => {
             if (data.success) {
                 renderLiveCartFromData(data);
-                showCartToast(data.message || (mode === 'dine_in' ? 'Đã chuyển sang: Ăn tại quán (-10%)' : 'Đã chuyển sang: Giao tận nơi'), 'success');
             }
         })
         .catch(err => {
@@ -636,7 +635,6 @@
                 if (typeof window.syncServiceCallTable === 'function') {
                     window.syncServiceCallTable(tableId, tableName, floorName);
                 }
-                showCartToast(`Đã chọn ${tableName} (${floorName}). Áp dụng ưu đãi giảm 10%!`, 'success');
 
                 // Nếu trước đó đang chờ gửi bếp hoặc thanh toán QR, tự động thực hiện tiếp ngay
                 if (actionToResume === 'send_kitchen') {
@@ -705,7 +703,6 @@
 
             if (data.success) {
                 renderLiveCartFromData(data);
-                showCartToast(data.message || 'Đã xác nhận gọi món thành công! Nhà hàng đang chuẩn bị món ăn.', 'success');
                 closeMobileCartDrawer();
                 setTimeout(() => window.location.reload(), 1000);
             } else {
@@ -799,7 +796,6 @@
 
             if (data.success) {
                 renderLiveCartFromData(data);
-                showCartToast(data.message || 'Đã thêm món vào giỏ hàng!', 'success');
             } else {
                 showCartToast(data.message || 'Không thể thêm món vào giỏ', 'error');
             }
@@ -847,7 +843,6 @@
         .then(data => {
             if (data.success) {
                 renderLiveCartFromData(data);
-                showCartToast(data.message || 'Đã xóa món', 'info');
             }
         })
         .catch(err => console.error('Lỗi xóa món:', err));
@@ -868,7 +863,6 @@
         .then(data => {
             if (data.success) {
                 renderLiveCartFromData(data);
-                showCartToast('Đã làm trống giỏ hàng', 'info');
             }
         })
         .catch(err => console.error('Lỗi làm trống giỏ:', err));
@@ -1173,19 +1167,20 @@
         }
     };
 
-    // Toast nhỏ góc dưới
+    // Chỉ hiển thị cảnh báo/lỗi cần thiết ở góc trên, không bật thông báo che nút khi thao tác giỏ
     function showCartToast(message, type = 'success') {
+        if (type !== 'error' && type !== 'warning') return;
+
         const existing = document.getElementById('liveCartToastNotification');
         if (existing) existing.remove();
 
         const toast = document.createElement('div');
         toast.id = 'liveCartToastNotification';
-        toast.className = `fixed bottom-20 right-5 z-[999999] px-4 py-2.5 rounded shadow-xl text-xs font-bold flex items-center gap-2 transform transition-all duration-300 ease-out translate-y-2 opacity-0 ${
-            type === 'success' ? 'bg-emerald-800 text-white border border-emerald-600' :
-            (type === 'error' ? 'bg-red-800 text-white border border-red-600' : 'bg-stone-900 text-white border border-stone-700')
+        toast.className = `fixed top-20 right-4 z-[999999] px-4 py-2.5 rounded shadow-xl text-xs font-bold flex items-center gap-2 transform transition-all duration-300 ease-out translate-y-2 opacity-0 ${
+            type === 'error' ? 'bg-red-800 text-white border border-red-600' : 'bg-stone-900 text-white border border-stone-700'
         }`;
         toast.style.zIndex = '999999';
-        toast.innerHTML = `<span>${message}</span>`;
+        toast.textContent = message;
         document.body.appendChild(toast);
 
         setTimeout(() => toast.classList.remove('translate-y-2', 'opacity-0'), 10);
