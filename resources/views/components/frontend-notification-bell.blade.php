@@ -116,6 +116,13 @@
         }
     }
 
+    function parseJsonResponse(res) {
+        if (!res || !res.ok) return null;
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.toLowerCase().includes('application/json')) return null;
+        return res.json().catch(() => null);
+    }
+
     // Âm thanh chuông báo Facebook Ding-Dong
     function playNotiSound() {
         try {
@@ -177,7 +184,7 @@
                 'Accept': 'application/json'
             }
         })
-        .then(res => res.json())
+        .then(parseJsonResponse)
         .then(() => {
             window.frontNotiFetch();
         }).catch(() => {});
@@ -190,10 +197,11 @@
                 'X-Requested-With': 'XMLHttpRequest'
             }
         })
-        .then(res => res.json())
+        .then(parseJsonResponse)
         .then(data => {
-            if (!data.success) return;
+            if (!data || !data.success) return;
 
+            const prevUnread = currentUnreadCount;
             const unread = data.unread_count || 0;
             currentUnreadCount = unread;
 
@@ -211,16 +219,14 @@
                 h.textContent = `${unread} mới`;
             });
 
-            if (!isFirstLoad && unread > currentUnreadCount) {
+            if (!isFirstLoad && unread > prevUnread) {
                 playNotiSound();
             }
             isFirstLoad = false;
 
             renderNotificationsList(data.notifications);
         })
-        .catch(err => {
-            console.error('Lỗi tải thông báo:', err);
-        });
+        .catch(() => {});
     };
 
     function renderNotificationsList(items) {

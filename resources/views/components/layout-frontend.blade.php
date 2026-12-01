@@ -25,16 +25,16 @@
             if ('serviceWorker' in navigator) {
                 navigator.serviceWorker.getRegistrations().then(function(registrations) {
                     for (let registration of registrations) {
-                        registration.unregister();
+                        registration.unregister().catch(function() {});
                     }
-                });
+                }).catch(function() {});
             }
             if (window.caches) {
                 caches.keys().then(function(names) {
                     for (let name of names) {
-                        caches.delete(name);
+                        caches.delete(name).catch(function() {});
                     }
-                });
+                }).catch(function() {});
             }
         });
     </script>

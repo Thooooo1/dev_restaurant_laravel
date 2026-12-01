@@ -1332,11 +1332,19 @@
         // Hàm Polling thời gian thực cập nhật thông báo
         window.pollSystemNotifications = function() {
             fetch('{{ route("admin.notifications.latest") }}', {
-                headers: { 'Accept': 'application/json' }
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
             })
-            .then(res => res.json())
+            .then(res => {
+                if (!res || !res.ok) return null;
+                const ct = res.headers.get('content-type') || '';
+                if (!ct.toLowerCase().includes('application/json')) return null;
+                return res.json().catch(() => null);
+            })
             .then(data => {
-                if (!data.success) return;
+                if (!data || !data.success) return;
 
                 latestData = data;
 
