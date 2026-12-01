@@ -15,7 +15,7 @@
     <meta name="application-name" content="CIVILIZE">
     <meta name="format-detection" content="telephone=no">
     <title>CIVILIZE Restaurant</title>
-    <link rel="manifest" href="{{ asset('manifest.json') }}">
+    <link rel="manifest" href="{{ asset('manifest.json') }}" crossorigin="use-credentials">
     <link rel="apple-touch-icon" href="{{ asset('images/logo/logo.png') }}">
     <link rel="shortcut icon" type="image/x-icon" href="{{ asset('images/logo/logo.png') }}">
     

@@ -877,6 +877,34 @@ class SecurityAndPaymentTest extends TestCase
         // Don dep du lieu test
         $orderYesterdayPaidToday->forceDelete();
         $orderTodayDelivery->forceDelete();
+
+        // Kiem tra hien thi dung hinh thuc Giao hang & Chuyen khoan tren Dashboard (khong nhan nham orderStyle=1 thanh Tai ban)
+        $deliveryVietqr = Order::create([
+            'user_id' => $admin->id,
+            'table_id' => null,
+            'orderStyle' => Order::STYLE_DELIVERY,
+            'channel' => Order::CHANNEL_DELIVERY,
+            'name' => 'Khách Giao VietQR',
+            'email' => 'giaovietqr@civilize.vn',
+            'phone' => '0989999999',
+            'address' => 'Phúc Thọ, Hà Nội',
+            'total_price' => 450000,
+            'created_by' => $admin->id,
+            'payment_method' => 'VietQR',
+            'payment_status' => Order::PAYMENT_PAID,
+            'paid_at' => Carbon::now(),
+            'revenue_recognized_at' => null,
+            'status' => 1,
+        ]);
+
+        $this->actingAs($admin)->get(route('admin.dashboard'))
+            ->assertStatus(200)
+            ->assertSee('#' . $deliveryVietqr->id)
+            ->assertSee('Giao hàng tận nơi')
+            ->assertSee('Chờ giao (Đã TT)')
+            ->assertSee('Chuyển khoản');
+
+        $deliveryVietqr->forceDelete();
     }
 
     /**

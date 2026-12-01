@@ -53,7 +53,7 @@ self.addEventListener('fetch', (event) => {
                         caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
                     }
                     return networkResponse;
-                });
+                }).catch(() => new Response('', { status: 408 }));
             })
         );
     }

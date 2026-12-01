@@ -192,7 +192,7 @@
                     Chờ xác nhận ({{ $pendingOrdersCount }})
                 </span>
                 <span class="text-[rgba(0,0,0,0.65)] hover:text-[#F47716] pb-1 cursor-pointer transition-colors">
-                    Đã thanh toán ({{ $paidOrdersCount }})
+                    Đang xử lý ({{ $paidOrdersCount }})
                 </span>
                 <span class="text-[rgba(0,0,0,0.65)] hover:text-[#F47716] pb-1 cursor-pointer transition-colors">
                     Hoàn tất ({{ $completedOrdersCount }})
@@ -230,8 +230,12 @@
                                 </div>
                             </td>
                             <td class="text-xs text-[rgba(0,0,0,0.65)] whitespace-nowrap">
-                                @if($ro->orderStyle == 1 || !empty($ro->table_id))
+                                @if($ro->isDineIn())
                                     <span>Tại bàn {{ $ro->table_id ?? '' }}</span>
+                                @elseif($ro->isPos())
+                                    <span>Tại quầy POS</span>
+                                @elseif($ro->isTakeaway())
+                                    <span>Mang về</span>
                                 @else
                                     <span>Giao hàng tận nơi</span>
                                 @endif
@@ -240,18 +244,35 @@
                                 {{ number_format($ro->total_price, 0, ',', '.') }} ₫
                             </td>
                             <td class="whitespace-nowrap text-xs text-[rgba(0,0,0,0.85)] font-medium">
+                                @php
+                                    $isPaidOrder = ($ro->payment_status === \App\Models\Order::PAYMENT_PAID);
+                                @endphp
                                 @if($ro->status == 1)
-                                    {{ ($ro->orderStyle == 1 || !empty($ro->table_id)) ? 'Đã thanh toán' : 'Đang vận chuyển' }}
+                                    @if($ro->isDelivery())
+                                        {{ $isPaidOrder ? 'Chờ giao (Đã TT)' : 'Đang vận chuyển' }}
+                                    @elseif($ro->isTakeaway())
+                                        {{ $isPaidOrder ? 'Chờ lấy món (Đã TT)' : 'Đang chuẩn bị' }}
+                                    @else
+                                        {{ $isPaidOrder ? 'Đã thanh toán' : 'Đang phục vụ' }}
+                                    @endif
                                 @elseif($ro->status == 2)
-                                    {{ ($ro->orderStyle == 1 || !empty($ro->table_id)) ? 'Hoàn tất' : 'Đã giao hàng' }}
+                                    {{ $ro->isDelivery() ? 'Đã giao hàng' : 'Hoàn tất' }}
                                 @elseif($ro->status == 3)
                                     Đã hủy
                                 @else
-                                    {{ ($ro->orderStyle == 1 || !empty($ro->table_id)) ? 'Chờ phục vụ' : 'Đang chờ xử lý' }}
+                                    @if($ro->isDineIn())
+                                        Chờ phục vụ
+                                    @else
+                                        {{ $isPaidOrder ? 'Chờ xác nhận (Đã TT)' : 'Đang chờ xử lý' }}
+                                    @endif
                                 @endif
                             </td>
                             <td class="whitespace-nowrap text-xs text-[rgba(0,0,0,0.65)]">
-                                {{ $ro->payment_method == 2 ? 'Chuyển khoản' : 'Tiền mặt' }}
+                                @php
+                                    $pmLower = mb_strtolower(trim((string) $ro->payment_method));
+                                    $isTransferPayment = in_array($pmLower, ['2', 'vietqr', 'momo', 'bank', 'chuyển khoản'], true);
+                                @endphp
+                                {{ $isTransferPayment ? 'Chuyển khoản' : 'Tiền mặt' }}
                             </td>
                             <td class="text-xs text-[rgba(0,0,0,0.45)] whitespace-nowrap">
                                 <div>{{ $ro->created_at ? $ro->created_at->format('H:i') : '' }}</div>
