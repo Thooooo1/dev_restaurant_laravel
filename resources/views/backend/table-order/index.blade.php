@@ -315,20 +315,23 @@
                                 <div class="p-4 py-3 flex-1 flex flex-col justify-center">
                                     @if($isOccupied)
                                         <div class="space-y-2">
-                                            <!-- Nhãn yêu cầu phục vụ tách riêng -->
+                                            <!-- Nhãn yêu cầu phục vụ tách riêng (kiểu thẻ trạng thái POS gọn sắc nét) -->
                                             @if($hasNewItems || $tableServiceCall)
                                                 <div class="flex flex-wrap items-center gap-1.5">
                                                     @if($hasNewItems)
-                                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">
+                                                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-white border border-red-300 text-red-600">
+                                                            <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
                                                             Có món mới
                                                         </span>
                                                     @endif
                                                     @if($tableServiceCall && $tableServiceCall->call_type === 'bill')
-                                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-purple-100 text-purple-700">
+                                                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-white border border-purple-300 text-purple-700">
+                                                            <span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span>
                                                             Khách yêu cầu tính tiền
                                                         </span>
                                                     @elseif($tableServiceCall)
-                                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-orange-100 text-[#C25E00]">
+                                                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-white border border-orange-300 text-[#C25E00]">
+                                                            <span class="w-1.5 h-1.5 rounded-full bg-[#F47716]"></span>
                                                             {{ $tableServiceCall->type_info['label'] }}
                                                         </span>
                                                     @endif
