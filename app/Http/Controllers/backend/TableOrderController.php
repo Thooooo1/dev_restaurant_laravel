@@ -423,6 +423,7 @@ class TableOrderController extends Controller
             ->whereNull('deleted_at')
             ->whereIn('status', [0, 1])
             ->with(['orderDetails.product', 'table', 'user'])
+            ->latest('id')
             ->first();
 
         if (!$order) {
@@ -447,6 +448,7 @@ class TableOrderController extends Controller
             ->whereNull('deleted_at')
             ->whereIn('status', [0, 1])
             ->with(['orderDetails.product', 'table', 'user'])
+            ->latest('id')
             ->first();
 
         if (!$order) {

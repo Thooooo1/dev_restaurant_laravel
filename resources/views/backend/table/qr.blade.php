@@ -248,12 +248,13 @@
         // Tự động đồng bộ danh sách món ăn khi khách quét QR gửi thêm món từ điện thoại
         (function () {
             const checkUrl = '{{ route("admin.table-order.getOrderDetails", $table->id) }}';
-            const initialSig = @json($activeOrder ? ($activeOrder->id . ':' . $activeOrder->orderDetails->count() . ':' . (int)$activeOrder->orderDetails->sum('qty') . ':' . (int)$activeOrder->total_price) : 'empty');
+            const initialSig = @json($activeOrder ? ($activeOrder->id . ':' . $activeOrder->orderDetails->count() . ':' . (int)$activeOrder->orderDetails->sum('qty') . ':' . (int)$activeOrder->total_price . ':' . $activeOrder->orderDetails->pluck('status')->implode(',')) : 'empty');
             let isReloading = false;
 
             setInterval(function () {
                 if (isReloading || document.visibilityState !== 'visible') return;
-                fetch(checkUrl, { headers: { 'Accept': 'application/json' } })
+                const urlWithTs = checkUrl + (checkUrl.includes('?') ? '&' : '?') + '_t=' + Date.now();
+                fetch(urlWithTs, { cache: 'no-store', headers: { 'Accept': 'application/json' } })
                     .then(res => res.ok ? res.json() : null)
                     .then(data => {
                         if (!data) return;
@@ -261,7 +262,8 @@
                         if (data.success && data.order) {
                             const details = Array.isArray(data.order_details) ? data.order_details : [];
                             const totalQty = details.reduce((sum, d) => sum + (parseInt(d.qty, 10) || 0), 0);
-                            currentSig = `${data.order.id}:${details.length}:${totalQty}:${Math.round(parseFloat(data.order.total_price) || 0)}`;
+                            const statuses = details.map(d => d.status || '').join(',');
+                            currentSig = `${data.order.id}:${details.length}:${totalQty}:${Math.round(parseFloat(data.order.total_price) || 0)}:${statuses}`;
                         }
                         if (currentSig !== initialSig) {
                             isReloading = true;

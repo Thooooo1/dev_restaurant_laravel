@@ -970,7 +970,8 @@
                 const activeTag = document.activeElement ? document.activeElement.tagName : '';
                 if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
 
-                fetch(syncUrl, { headers: { 'Accept': 'application/json' } })
+                const urlWithTs = syncUrl + (syncUrl.includes('?') ? '&' : '?') + '_t=' + Date.now();
+                fetch(urlWithTs, { cache: 'no-store', headers: { 'Accept': 'application/json' } })
                     .then(res => res.ok ? res.json() : null)
                     .then(data => {
                         if (!data || !data.success || !data.order) return;
