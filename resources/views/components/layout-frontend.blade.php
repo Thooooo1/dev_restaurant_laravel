@@ -684,7 +684,7 @@
         <!-- Subtle Ambient Background Glow -->
         <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[800px] h-60 bg-amber-500/5 rounded-full blur-3xl pointer-events-none"></div>
 
-        <div class="container mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-8 relative z-10">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-28 md:pb-8 relative z-10">
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10 pb-12 border-b border-stone-800/80">
                 
                 <!-- CỘT 1: THƯƠNG HIỆU & LOGO VỀ TRANG CHỦ (3 CỘT) -->

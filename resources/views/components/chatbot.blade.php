@@ -1,21 +1,21 @@
 <!-- Chatbot Widget Component - CIVILIZE Restaurant Concierge -->
-<div id="civilize-chatbot" class="fixed bottom-20 right-4 sm:bottom-6 sm:right-6 z-50 font-sans" style="font-family: inherit;">
+<div id="civilize-chatbot" class="fixed bottom-[74px] right-3 md:bottom-6 md:right-6 z-50 font-sans" style="font-family: inherit;">
     <!-- Floating Trigger Button (Chỉ hiển thị khi cửa sổ chat ĐANG ĐÓNG) -->
     <div id="chatbot-trigger-container" class="relative flex items-center transition-all duration-300">
         <button id="chatbot-toggle-btn" 
-                class="relative bg-gradient-to-r from-[#A84E00] to-[#C25E00] hover:from-[#924200] hover:to-[#A34E00] text-white rounded-full w-14 h-14 flex items-center justify-center shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:scale-105 active:scale-95 focus:outline-none ring-4 ring-orange-200/50 cursor-pointer"
+                class="relative bg-gradient-to-r from-[#A84E00] to-[#C25E00] hover:from-[#924200] hover:to-[#A34E00] text-white rounded-full w-11 h-11 md:w-14 md:h-14 flex items-center justify-center shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:scale-105 active:scale-95 focus:outline-none ring-2 md:ring-4 ring-orange-200/50 cursor-pointer"
                 title="Tư vấn món & Đặt bàn">
             <span id="chatbot-icon-closed" class="flex items-center justify-center">
-                <i class="fa-solid fa-comments text-2xl"></i>
+                <i class="fa-solid fa-comments text-lg md:text-2xl"></i>
             </span>
             <!-- Online Indicator Dot -->
-            <span class="absolute top-1 right-1 w-3.5 h-3.5 bg-emerald-500 border-2 border-white rounded-full shadow-xs"></span>
+            <span class="absolute top-0.5 right-0.5 md:top-1 md:right-1 w-3 h-3 md:w-3.5 md:h-3.5 bg-emerald-500 border-2 border-white rounded-full shadow-xs"></span>
         </button>
     </div>
 
     <!-- Chat Window Modal (Kích thước chuẩn Restaurant Concierge: rộng 410px, cao 580px, bo góc 16px) -->
     <div id="chatbot-window" 
-         class="hidden fixed bottom-20 right-4 sm:bottom-6 sm:right-6 w-[94vw] sm:w-[410px] h-[540px] max-h-[78vh] bg-[#FAF8F5] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-stone-200/90 transition-all duration-300 transform scale-95 opacity-0 z-50">
+         class="hidden fixed bottom-[74px] right-3 md:bottom-6 md:right-6 w-[94vw] sm:w-[410px] h-[540px] max-h-[76vh] bg-[#FAF8F5] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-stone-200/90 transition-all duration-300 transform scale-95 opacity-0 z-50">
         
         <!-- Header: Tông Cam Nâu Đẳng Cấp & Ấm Cúng Chuẩn Luxury Restaurant (Cao ~70px) -->
         <div class="bg-gradient-to-r from-[#A84E00] via-[#C25E00] to-[#D97706] text-white px-4 py-3 flex items-center justify-between shadow-sm shrink-0">

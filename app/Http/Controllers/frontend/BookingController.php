@@ -18,6 +18,16 @@ class BookingController extends Controller
 
     public function store(Request $request)
     {
+        if ($request->filled('booking_date') && preg_match('/^\d{2}\/\d{2}\/\d{4}$/', trim((string) $request->booking_date))) {
+            try {
+                $parsed = \Carbon\Carbon::createFromFormat('d/m/Y', trim((string) $request->booking_date));
+                if ($parsed && $parsed->format('d/m/Y') === trim((string) $request->booking_date)) {
+                    $request->merge(['booking_date' => $parsed->format('Y-m-d')]);
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+
         $request->validate([
             'name' => 'required|string|max:100',
             'email' => 'required|email|max:100',
