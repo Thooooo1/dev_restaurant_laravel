@@ -80,23 +80,33 @@
                                 {{ date('H:i d/m/Y', strtotime($order->created_at)) }}
                             </td>
                             <td class="whitespace-nowrap text-xs">
-                                <div class="font-semibold text-xs text-[rgba(0,0,0,0.85)]">
-                                    @switch((int)$order->status)
-                                        @case(1)
-                                            Đang chuẩn bị / vận chuyển
-                                            @break
-                                        @case(2)
-                                            Đã giao hàng
-                                            @break
-                                        @case(3)
-                                            Đã hủy
-                                            @break
-                                        @default
-                                            Đang chờ xử lý
-                                    @endswitch
+                                @php
+                                    $isUnpaidPrepaid = empty($order->table_id)
+                                        && $order->isPrepaidOnlinePayment()
+                                        && !$order->isPaid()
+                                        && (int)$order->status === 0;
+                                @endphp
+                                <div class="font-semibold text-xs {{ $isUnpaidPrepaid ? 'text-amber-700' : 'text-[rgba(0,0,0,0.85)]' }}">
+                                    @if($isUnpaidPrepaid)
+                                        Chờ khách thanh toán
+                                    @else
+                                        @switch((int)$order->status)
+                                            @case(1)
+                                                Đang chuẩn bị / vận chuyển
+                                                @break
+                                            @case(2)
+                                                Đã giao hàng
+                                                @break
+                                            @case(3)
+                                                Đã hủy
+                                                @break
+                                            @default
+                                                Đang chờ xử lý
+                                        @endswitch
+                                    @endif
                                 </div>
 
-                                @if(empty($order->table_id))
+                                @if(empty($order->table_id) && !$isUnpaidPrepaid)
                                     <div class="text-xs text-[rgba(0,0,0,0.65)] mt-0.5">
                                         <span>Giao: {{ $order->delivery_status_label }}</span>
                                         @if($order->shipper_name)

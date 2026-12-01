@@ -108,6 +108,7 @@ Route::middleware('payment-demo')->group(function () {
 
 // VietQR Online Payment (Quét mã VietQR trực tuyến)
 Route::get('/checkout/vietqr/{order}', [GiohangController::class, 'vietqrPay'])->name('site.vietqr.pay');
+Route::post('/checkout/vietqr/{order}/renew', [GiohangController::class, 'renewVietqrSession'])->name('site.vietqr.renew');
 
 // Webhook Thanh toán trực tuyến (Sepay / Casso / Ngân hàng tự động & Polling)
 Route::prefix('api')->group(function () {

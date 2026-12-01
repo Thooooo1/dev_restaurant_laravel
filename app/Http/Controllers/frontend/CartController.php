@@ -984,6 +984,7 @@ class CartController extends Controller
             }
 
             if ($request->payment_method == 'VietQR') {
+                app(\App\Services\VietQRService::class)->renewSessionExpiry((int)$order->id);
                 self::clearCartSession();
                 return redirect()->route('site.vietqr.pay', $order->id);
             }
@@ -999,21 +1000,14 @@ class CartController extends Controller
 
     public function vietqrPay($orderId, \App\Services\VietQRService $vietQRService)
     {
-        $order = Order::with('orderDetails.product')->findOrFail($orderId);
+        $order = Order::with(['orderDetails.product', 'table.floor', 'user'])->findOrFail($orderId);
 
-        // P2-10: Kiểm tra quyền sở hữu và phiên truy cập hóa đơn thanh toán VietQR
-        $userId = Auth::id();
-        $isOwner = ($userId && (int)$order->user_id === (int)$userId);
-        $isTableSession = (session('table_id') && (int)session('table_order_id') === (int)$order->id);
-        $isStaffOrAdmin = (Auth::check() && (Auth::user()->isAdmin() || Auth::user()->isEmployee()));
-        $isSessionOrder = (session('last_order_id') && (int)session('last_order_id') === (int)$order->id);
-
-        if (!$isOwner && !$isTableSession && !$isStaffOrAdmin && !$isSessionOrder) {
+        if (!$this->canAccessOrderPayment($order)) {
             abort(403, 'Bạn không có quyền truy cập mã thanh toán của hóa đơn này.');
         }
 
         if ((int)$order->status === \App\Enums\OrderStatus::CANCELLED) {
-            if ($isOwner) {
+            if (Auth::id() && (int)$order->user_id === (int)Auth::id()) {
                 return redirect()->route('site.orders.detail', $order->id)
                     ->with('error', 'Đơn hàng đã bị hủy, không thể tiếp tục thanh toán.');
             }
@@ -1021,20 +1015,86 @@ class CartController extends Controller
                 ->with('error', 'Đơn hàng đã bị hủy, không thể tiếp tục thanh toán.');
         }
 
-        if ($order->isPaid() || $order->payment_status === Order::PAYMENT_PAID) {
-            if ($isOwner) {
-                return redirect()->route('site.orders.detail', $order->id)
-                    ->with('success', 'Đơn hàng này đã được thanh toán thành công.');
-            }
-            return redirect()->route('site.thanks')
-                ->with('success', 'Đơn hàng này đã được thanh toán thành công.');
-        }
-
+        $isPaid = $order->isPaid() || $order->payment_status === Order::PAYMENT_PAID;
         $memo = 'DH' . $order->id;
-        $qrUrl = $vietQRService->generateQrUrl($order->total_price, $memo);
         $bankInfo = $vietQRService->getBankInfo();
 
-        return view('frontend.vietqr_pay', compact('order', 'qrUrl', 'memo', 'bankInfo'));
+        if ($isPaid) {
+            $vietQRService->clearSessionExpiry((int)$order->id);
+            $qrUrl = null;
+            $expiresAt = null;
+            $remainingSeconds = 0;
+            $isExpired = false;
+        } else {
+            $qrUrl = $vietQRService->generateQrUrl($order->total_price, $memo);
+            $expiresAt = $vietQRService->getOrInitSessionExpiry((int)$order->id);
+            $remainingSeconds = max(0, $expiresAt - time());
+            $isExpired = ($remainingSeconds <= 0);
+        }
+
+        return view('frontend.vietqr_pay', compact(
+            'order',
+            'qrUrl',
+            'memo',
+            'bankInfo',
+            'isPaid',
+            'expiresAt',
+            'remainingSeconds',
+            'isExpired'
+        ));
+    }
+
+    /**
+     * Cấp lại phiên thời gian chờ QR cho cùng đơn hàng (kiểm tra trạng thái DB trước để chống thanh toán trùng)
+     */
+    public function renewVietqrSession(Request $request, $orderId, \App\Services\VietQRService $vietQRService)
+    {
+        $order = Order::findOrFail($orderId);
+
+        if (!$this->canAccessOrderPayment($order)) {
+            abort(403, 'Bạn không có quyền gia hạn phiên thanh toán của hóa đơn này.');
+        }
+
+        if ((int)$order->status === \App\Enums\OrderStatus::CANCELLED) {
+            $msg = 'Đơn hàng đã bị hủy, không thể khởi tạo lại phiên thanh toán.';
+            return ($request->expectsJson() || $request->ajax())
+                ? response()->json(['success' => false, 'cancelled' => true, 'message' => $msg], 422)
+                : redirect()->route('site.orders.detail', $order->id)->with('error', $msg);
+        }
+
+        if ($order->isPaid() || $order->payment_status === Order::PAYMENT_PAID) {
+            $vietQRService->clearSessionExpiry((int)$order->id);
+            return ($request->expectsJson() || $request->ajax())
+                ? response()->json(['success' => true, 'already_paid' => true, 'message' => 'Đơn hàng đã được thanh toán trước đó.'])
+                : redirect()->route('site.vietqr.pay', $order->id);
+        }
+
+        $expiresAt = $vietQRService->renewSessionExpiry((int)$order->id);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'already_paid' => false,
+                'expires_at' => $expiresAt,
+                'remaining_seconds' => \App\Services\VietQRService::SESSION_TTL_SECONDS,
+            ]);
+        }
+
+        return redirect()->route('site.vietqr.pay', $order->id);
+    }
+
+    /**
+     * Kiểm tra quyền truy cập giao diện thanh toán theo chủ sở hữu / phiên bàn / nhân viên
+     */
+    private function canAccessOrderPayment(Order $order): bool
+    {
+        $userId = Auth::id();
+        $isOwner = ($userId && (int)$order->user_id === (int)$userId);
+        $isTableSession = (session('table_id') && (int)session('table_order_id') === (int)$order->id);
+        $isStaffOrAdmin = (Auth::check() && (Auth::user()->isAdmin() || Auth::user()->isEmployee()));
+        $isSessionOrder = (session('last_order_id') && (int)session('last_order_id') === (int)$order->id);
+
+        return $isOwner || $isTableSession || $isStaffOrAdmin || $isSessionOrder;
     }
 
     public function momoSandboxPay($orderId)

@@ -209,6 +209,11 @@ class PaymentWebhookController extends Controller
                     }
                 }
 
+                // 4.1.5. Chặn giao dịch webhook gán vào đơn hàng đã bị hủy (tránh tự động bật lại đơn hủy)
+                if ((int)$lockedOrder->status === \App\Enums\OrderStatus::CANCELLED) {
+                    throw new \DomainException("Đơn hàng #{$lockedOrder->id} đã bị hủy trước đó, giao dịch {$referenceCode} không được tự động xác nhận và cần nhân viên hỗ trợ đối soát.");
+                }
+
                 // 4.2. Chống race-condition khác reference_code: Kiểm tra nếu đơn đã thanh toán xong
                 if ($lockedOrder->payment_status === Order::PAYMENT_PAID || $lockedOrder->isPaid()) {
                     Log::info("Overpayment intercepted: Đơn hàng #{$lockedOrder->id} đã được thanh toán trước đó. Ghi nhận giao dịch phát sinh '{$referenceCode}'.");
@@ -352,6 +357,8 @@ class PaymentWebhookController extends Controller
                     'raw_payload' => json_encode($sanitizedPayload),
                     'created_at' => now(),
                 ]);
+
+                $this->vietQRService->clearSessionExpiry((int)$lockedOrder->id);
 
                 return ['status' => 'success', 'order_id' => $lockedOrder->id];
             });
@@ -501,13 +508,48 @@ class PaymentWebhookController extends Controller
         }
 
         $isPaid = $order->isPaid();
+        $orderStatus = (int)$order->status;
+
+        if ($orderStatus === \App\Enums\OrderStatus::CANCELLED) {
+            $orderStatusLabel = 'Đã hủy';
+        } elseif ($order->isDineIn()) {
+            $orderStatusLabel = match ($orderStatus) {
+                \App\Enums\OrderStatus::PENDING => 'Chờ xác nhận',
+                \App\Enums\OrderStatus::PROCESSING => $isPaid ? 'Đã thanh toán' : 'Đang phục vụ tại bàn',
+                default => 'Hoàn tất dùng bữa',
+            };
+        } elseif ($order->isTakeaway() || $order->isPos()) {
+            $orderStatusLabel = match ($orderStatus) {
+                \App\Enums\OrderStatus::COMPLETED => 'Đã hoàn tất',
+                \App\Enums\OrderStatus::PROCESSING => 'Nhà hàng đang chuẩn bị món',
+                default => $isPaid ? 'Chờ nhà hàng xác nhận' : 'Chờ thanh toán',
+            };
+        } else {
+            $orderStatusLabel = match ($order->delivery_status) {
+                Order::DELIVERY_PICKED_UP => 'Đã nhận hàng',
+                Order::DELIVERY_DELIVERING => 'Đang giao hàng',
+                Order::DELIVERY_DELIVERED => 'Giao hàng thành công',
+                Order::DELIVERY_FAILED => 'Giao hàng thất bại',
+                default => $orderStatus === \App\Enums\OrderStatus::COMPLETED
+                    ? 'Giao hàng thành công'
+                    : ($orderStatus === \App\Enums\OrderStatus::PROCESSING
+                        ? 'Chờ nhà hàng xác nhận & chuẩn bị món'
+                        : ($isPaid ? 'Chờ nhà hàng xác nhận' : 'Chờ thanh toán')),
+            };
+        }
+
+        $remainingSeconds = $isPaid ? 0 : $this->vietQRService->getRemainingSeconds((int)$order->id);
+        $paidAtFormatted = $order->paid_at
+            ? $order->paid_at->format('H:i - d/m/Y')
+            : ($isPaid ? now()->format('H:i - d/m/Y') : null);
 
         return response()->json([
             'success' => true,
             'order_id' => $order->id,
             'table_id' => $order->table_id,
             'table_name' => $order->table ? $order->table->name : null,
-            'status' => (int)$order->status,
+            'status' => $orderStatus,
+            'order_status_label' => $orderStatusLabel,
             'delivery_status' => $order->delivery_status,
             'channel' => $order->channel,
             'payment_status' => $order->payment_status,
@@ -515,6 +557,8 @@ class PaymentWebhookController extends Controller
             'payment_method' => $order->payment_method,
             'total_price' => (float)$order->total_price,
             'is_paid' => $isPaid,
+            'paid_at_formatted' => $paidAtFormatted,
+            'remaining_seconds' => $remainingSeconds,
         ]);
     }
 

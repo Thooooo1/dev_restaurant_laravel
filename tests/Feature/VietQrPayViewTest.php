@@ -211,4 +211,83 @@ class VietQrPayViewTest extends TestCase
         $response->assertStatus(200);
         $response->assertDontSee('simulate-webhook', false);
     }
+
+    public function test_vietqr_server_expiry_does_not_reset_on_reload_and_expired_renew_prevents_duplicate_payment(): void
+    {
+        [$customer, $order] = $this->createCustomerOrder();
+        $cacheKey = 'vietqr_expires_at_' . $order->id;
+
+        // 1. Giả lập phiên còn 75 giây phía server -> tải lại trang phải hiển thị 01:15, tuyệt đối không reset về 03:00
+        \Illuminate\Support\Facades\Cache::put($cacheKey, time() + 75, now()->addHours(24));
+
+        $resReload = $this->actingAs($customer)->get(route('site.vietqr.pay', $order->id));
+        $resReload->assertStatus(200);
+        $resReload->assertDontSee('03:00');
+        $this->assertLessThanOrEqual(75, (int) \Illuminate\Support\Facades\Cache::get($cacheKey) - time());
+
+        // 2. Giả lập phiên đã hết hạn phía server -> tải lại trang vẫn giữ trạng thái hết hạn
+        \Illuminate\Support\Facades\Cache::put($cacheKey, time() - 5, now()->addHours(24));
+
+        $resExpired = $this->actingAs($customer)->get(route('site.vietqr.pay', $order->id));
+        $resExpired->assertStatus(200);
+        $resExpired->assertSee('Phiên thanh toán QR đã hết hạn');
+        $resExpired->assertSee('id="qrPendingState" class="hidden', false);
+
+        // 3. Gia hạn lại trên cùng đơn hàng khi vẫn chưa thanh toán -> cấp lại ~180s cho cùng order ID
+        $renewRes = $this->actingAs($customer)->postJson(route('site.vietqr.renew', $order->id));
+        $renewRes->assertStatus(200)->assertJson([
+            'success' => true,
+            'already_paid' => false,
+            'remaining_seconds' => 180,
+        ]);
+
+        // 4. Khi đơn đã thanh toán -> trang VietQR hiển thị màn hình Thành công 2 khối cân đối, không có mã QR/đếm ngược
+        $order->payment_status = Order::PAYMENT_PAID;
+        $order->paid_at = now();
+        $order->status = \App\Enums\OrderStatus::PROCESSING;
+        $order->save();
+
+        $paidRenew = $this->actingAs($customer)->postJson(route('site.vietqr.renew', $order->id));
+        $paidRenew->assertStatus(200)->assertJson([
+            'success' => true,
+            'already_paid' => true,
+        ]);
+
+        $resSuccess = $this->actingAs($customer)->get(route('site.vietqr.pay', $order->id));
+        $resSuccess->assertStatus(200);
+        $resSuccess->assertSee('Thanh toán thành công!');
+        $resSuccess->assertSee('Thông tin giao dịch');
+        $resSuccess->assertSee('Thông tin đơn hàng');
+        $resSuccess->assertSee('Đã thanh toán');
+        $resSuccess->assertSee('THEO DÕI ĐƠN HÀNG');
+        $resSuccess->assertSee('Về trang chủ');
+        $resSuccess->assertDontSee('id="vietqrImage"', false);
+        $resSuccess->assertDontSee('id="vietqrCountdown"', false);
+        $resSuccess->assertDontSee('Quét mã thanh toán');
+    }
+
+    public function test_cancelled_order_cannot_open_vietqr_or_resurrect_via_webhook(): void
+    {
+        Config::set('payment.mode', 'demo');
+        [$customer, $order] = $this->createCustomerOrder();
+        $order->status = \App\Enums\OrderStatus::CANCELLED;
+        $order->save();
+
+        $this->actingAs($customer)
+            ->get(route('site.vietqr.pay', $order->id))
+            ->assertRedirect(route('site.orders.detail', $order->id));
+
+        $this->actingAs($customer)
+            ->postJson(route('site.vietqr.renew', $order->id))
+            ->assertStatus(422);
+
+        $this->postJson(route('api.payment.webhook'), [
+            'amount' => 1294000,
+            'content' => 'DH' . $order->id,
+            'referenceCode' => 'CANCELLED_' . uniqid(),
+        ])->assertStatus(400);
+
+        $this->assertEquals(\App\Enums\OrderStatus::CANCELLED, (int)$order->fresh()->status);
+        $this->assertEquals(Order::PAYMENT_PENDING, $order->fresh()->payment_status);
+    }
 }

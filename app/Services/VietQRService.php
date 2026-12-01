@@ -4,6 +4,63 @@ namespace App\Services;
 
 class VietQRService
 {
+    public const SESSION_TTL_SECONDS = 180;
+
+    /**
+     * Lấy hoặc khởi tạo mốc hết hạn phiên thanh toán VietQR phía máy chủ (không reset về 3 phút khi tải lại trang)
+     */
+    public function getOrInitSessionExpiry(int $orderId, int $ttlSeconds = self::SESSION_TTL_SECONDS): int
+    {
+        $key = $this->expiryCacheKey($orderId);
+        $cached = \Illuminate\Support\Facades\Cache::get($key);
+        if ($cached !== null) {
+            return (int) $cached;
+        }
+
+        if (session()->has($key)) {
+            $expiresAt = (int) session($key);
+            \Illuminate\Support\Facades\Cache::put($key, $expiresAt, now()->addHours(24));
+            return $expiresAt;
+        }
+
+        return $this->renewSessionExpiry($orderId, $ttlSeconds);
+    }
+
+    /**
+     * Lấy số giây còn lại của phiên thanh toán VietQR từ mốc thời gian phía máy chủ
+     */
+    public function getRemainingSeconds(int $orderId, int $ttlSeconds = self::SESSION_TTL_SECONDS): int
+    {
+        $expiresAt = $this->getOrInitSessionExpiry($orderId, $ttlSeconds);
+        return max(0, $expiresAt - time());
+    }
+
+    /**
+     * Khởi tạo lại mốc thời gian hết hạn cho cùng đơn hàng (chỉ gọi sau khi đã xác minh giao dịch chưa hoàn tất)
+     */
+    public function renewSessionExpiry(int $orderId, int $ttlSeconds = self::SESSION_TTL_SECONDS): int
+    {
+        $key = $this->expiryCacheKey($orderId);
+        $expiresAt = time() + $ttlSeconds;
+        \Illuminate\Support\Facades\Cache::put($key, $expiresAt, now()->addHours(24));
+        session([$key => $expiresAt]);
+        return $expiresAt;
+    }
+
+    /**
+     * Xóa mốc hết hạn khi đơn hàng đã hoàn tất thanh toán
+     */
+    public function clearSessionExpiry(int $orderId): void
+    {
+        $key = $this->expiryCacheKey($orderId);
+        \Illuminate\Support\Facades\Cache::forget($key);
+        session()->forget($key);
+    }
+
+    private function expiryCacheKey(int $orderId): string
+    {
+        return "vietqr_expires_at_{$orderId}";
+    }
     /**
      * Lấy thông tin tài khoản ngân hàng nhà hàng (ưu tiên đọc từ Cài đặt hệ thống settings.json)
      */

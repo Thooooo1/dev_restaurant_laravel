@@ -244,9 +244,14 @@ class OrderDetailViewTest extends TestCase
         $this->assertEquals(OrderStatus::PENDING, (int)$paidPendingOrder->fresh()->status);
         $this->assertEquals($initialQty, $product->fresh()->qty);
 
-        // Visiting continue-payment on an already-paid VietQR order redirects safely to order detail
+        // Visiting continue-payment on an already-paid VietQR order shows Success confirmation (no QR/countdown)
         $payRes = $this->actingAs($customer)->get(route('site.vietqr.pay', $paidPendingOrder->id));
-        $payRes->assertRedirect(route('site.orders.detail', $paidPendingOrder->id));
+        $payRes->assertStatus(200);
+        $payRes->assertSee('Thanh toán thành công!');
+        $payRes->assertSee('Đã thanh toán');
+        $payRes->assertSee('THEO DÕI ĐƠN HÀNG');
+        $payRes->assertDontSee('id="vietqrImage"', false);
+        $payRes->assertDontSee('id="vietqrCountdown"', false);
     }
 
     public function test_dine_in_order_renders_table_context_without_delivery_sections(): void
