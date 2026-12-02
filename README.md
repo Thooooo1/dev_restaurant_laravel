@@ -19,7 +19,7 @@ Tai lieu thiet ke va bao ve chuyen sau:
 * **Quet ma QR tai ban (Dine-in QR Ordering):** Khach hang quet ma QR co dinh tai ban de xem thuc don, them mon vao gio hang va goi mon truc tiep xuong bep ma khong can cai dat bat ky ung dung nao.
 * **Goi nhan vien phuc vu tai ban:** Tich hop hop thoai goi phuc vu truc quan (them da, khan lanh, bat dia, cham nuoc, goi thanh toan), tu dong xoa canh bao khi da chon ban va phat tin hieu realtime cho thu ngan.
 * **Dat ban truc tuyen (Table Reservation):** Chon so luong khach, ngay gio, phong VIP va ghi chu bua tiec.
-* **Giao hang tan noi (Online Delivery & Timeline Tracking):** Tinh toan phi ship tu dong dua tren nguong hoa don qua `PricingService`. Theo doi tien do don hang qua Timeline 4 buoc (Da dat -> Dang chuan bi -> Shipper da lay hang -> Dang giao -> Hoan tat) kem nut goi dien va Zalo tai xe truc tiep.
+* **Giao hang tan noi (Online Delivery & Timeline Tracking):** Tinh toan phi ship tu dong dua tren nguong hoa don qua `PricingService`. Theo doi tien do don hang qua Timeline 4 buoc (Cho thanh toan VietQR -> Cho xac nhan -> Chuan bi mon / Nhan vien giao hang nhan mon -> Dang giao hang -> Giao hang thanh cong) kem nut lien he truc tiep.
 * **Cong thanh toan dien tu tu dong:** Tich hop chuyen khoan **VietQR** (doi soat tu dong qua Webhook voi token bao mat) va thanh toan Tien mat.
 * **Tro ly ao am thuc AI (Google Gemini):** Tu van mon an dua tren so thich, giai dap thuc don, tra cuu don hang an toan voi co che che giau thong tin ca nhan (PII Masking).
 
@@ -56,7 +56,7 @@ Tai lieu thiet ke va bao ve chuyen sau:
 
 ## 4. KIEM THU TU DONG & CI/CD (AUTOMATED TESTING & CI/CD)
 
-Du an tich hop bo kiem thu tu dong (Feature Tests & Unit Tests) voi **100% Test Case dat tieu chuan (44 test methods / 236 assertions)**:
+Du an tich hop bo kiem thu tu dong (Feature Tests & Unit Tests) voi **100% Test Case dat tieu chuan (167 test cases / 1064 assertions)**:
 
 ```bash
 # Chay toan bo test suite tren moi truong may chu / may phat trien
